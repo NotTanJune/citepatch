@@ -32,6 +32,7 @@ vi.mock('../lib/gemini.js', () => ({
   }),
   MissingApiKeyError: class extends Error {},
   InvalidPreviewUrlError: class extends Error {},
+  withGeminiRetry: async (fn: any, model = 'gemini-4-hydrogen') => fn(model),
 }));
 
 describe('playbook-runner', () => {

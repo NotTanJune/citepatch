@@ -53,10 +53,10 @@ export async function runScoreboardPipeline(options: ScoreboardOptions, eventBus
     } catch {}
   }
 
-  let questions: string[] = [];
+  let questions: Array<string | { question: string }> = [];
 
   try {
-    const playbookRes = await runPlaybook<any>("playbooks/buyer-questions.md", {
+    const playbookRes = await runPlaybook<any>("buyer-questions", {
       understand_json: JSON.stringify(understandJson, null, 2),
     }, { runDir, apiKey });
     
@@ -107,7 +107,8 @@ export async function runScoreboardPipeline(options: ScoreboardOptions, eventBus
     while (true) {
       const idx = currentIndex++;
       if (idx >= questions.length) break;
-      const question = questions[idx];
+      const rawQ = questions[idx];
+      const question = typeof rawQ === "string" ? rawQ : rawQ.question;
 
       try {
         const interpolatedPrompt = interpolatePlaybook(scoreboardPlaybook.instructions, { question });
