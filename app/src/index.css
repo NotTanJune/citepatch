@@ -1,0 +1,85 @@
+@import "@fontsource/public-sans/400.css";
+@import "@fontsource/public-sans/500.css";
+@import "@fontsource/public-sans/600.css";
+@import "@fontsource/public-sans/700.css";
+@import "@fontsource/chivo-mono/400.css";
+@import "@fontsource/chivo-mono/600.css";
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --surface-concourse: #F7F8FA;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #F1F4F8;
+    --border-hairline: #DCE1E9;
+    --lta-asphalt: #181D24;
+    --lta-pill-dark: #2A313C;
+    --ink-primary: #181D24;
+    --ink-muted: #4A5568;
+    --mrt-ns-red: #D42E12;
+    --mrt-ew-green: #009645;
+    --mrt-cc-amber: #FA9E0D;
+    --mrt-dt-blue: #005EC4;
+    --mrt-te-brown: #9D5B25;
+  }
+
+  body {
+    font-family: 'Public Sans', system-ui, -apple-system, sans-serif;
+    caret-color: var(--mrt-dt-blue);
+  }
+
+  input, button, select, textarea {
+    font-family: inherit;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono-chivo {
+  font-family: 'Chivo Mono', monospace;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface-subtle);
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
+
+/* Focus visible */
+:focus-visible {
+  outline: 2px solid var(--mrt-dt-blue);
+  outline-offset: 2px;
+}
+
+@keyframes rowSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-row-in {
+  animation: rowSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-row-in {
+    animation: none;
+  }
+}
