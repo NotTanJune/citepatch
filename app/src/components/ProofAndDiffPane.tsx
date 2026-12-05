@@ -55,9 +55,9 @@ const ScoreCard: React.FC<{
             Side {side}
           </h3>
           {isA ? (
-            <CapPill line="NS" code="NS4" label="Baseline" />
+            <CapPill line="NS" code="BL" label="Baseline" />
           ) : (
-            <CapPill line="EW" code="EW6" label="Patched" />
+            <CapPill line="EW" code="PT" label="Patched" />
           )}
         </div>
         <div
@@ -97,7 +97,7 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
       {/* Pane Header Tabs */}
       <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
-          <CapPill line="CC" code="CC3" label="Freeze 10 & Proof" />
+          <CapPill line="CC" code="FP" label="Freeze 10 & Proof" />
           <span className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">Side A vs Side B</span>
         </div>
         <div className="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg">
@@ -123,9 +123,9 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
           <div className="border border-[#DCE1E9] rounded-xl overflow-hidden">
             <div className="bg-[#F1F4F8] px-4 py-2.5 border-b border-[#DCE1E9] flex items-center justify-between gap-3">
               <h3 className="text-xs font-bold text-[#181D24] min-w-0">
-                Interchange Proof · 10 questions frozen before the patch
+                Frozen Proof · 10 questions locked before the patch
               </h3>
-              <CapPill line="CC" code="CC" label={testsFrozen.length > 0 ? 'LOCKED' : 'PENDING'} />
+              <CapPill line="CC" code={testsFrozen.length > 0 ? 'LK' : 'PD'} label={testsFrozen.length > 0 ? 'LOCKED' : 'PENDING'} />
             </div>
             {testsFrozen.length === 0 ? (
               <div className="px-6 py-8 text-center text-[#4A5568] text-xs leading-relaxed">

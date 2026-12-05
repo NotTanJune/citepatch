@@ -66,13 +66,13 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
         {/* Brand */}
         <div className="order-1 flex items-center gap-3 min-w-0 flex-1 lg:flex-none">
           <div className="flex items-center gap-2">
-            <CapPill line="DT" code="JB1" label="SG" />
+            <CapPill line="DT" code="CP1" label="AI" />
             <h1 className="font-bold tracking-tight text-base min-[360px]:text-lg font-mono-chivo text-white whitespace-nowrap">
-              JustBuild<span className="text-[#009645]">Lah</span>
+              Cite<span className="text-[#009645]">Patch</span>
             </h1>
           </div>
           <span className="text-xs px-2 py-0.5 rounded bg-[#2A313C] text-zinc-300 border border-[#334155] hidden md:inline-block lg:hidden 2xl:inline-block whitespace-nowrap">
-            LTA MRT Interchange System
+            AI Citation Patch Agent
           </span>
         </div>
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { runReducer, initialRunState } from './useRunStream';
+import { runReducer, initialRunState, STAGES } from './useRunStream';
 
 describe('runReducer', () => {
   it('should handle START_RUN', () => {
@@ -68,5 +68,30 @@ describe('runReducer', () => {
     expect(state.testsFrozen[0].afterReason).toBe('Found FAQPage JSON-LD');
     expect(state.testsFrozen[0].passed).toBe(true);
     expect(state.afterMetrics.score).toBe(1);
+  });
+
+  it('should use stage acronyms and record activityLog entries', () => {
+    expect(STAGES.map((s) => s.code)).toEqual(['UN', 'SB', 'F10', 'BL', 'PD', 'AP']);
+    let state = runReducer(initialRunState, {
+      type: 'START_RUN',
+      runId: 'run-1',
+      url: 'https://everyround.live',
+    });
+    expect(state.activityLog).toHaveLength(1);
+    state = runReducer(state, {
+      type: 'STAGE_UPDATE',
+      stage: 'understand',
+      status: 'active',
+      message: 'Crawling target site...',
+    });
+    expect(state.activityLog).toHaveLength(2);
+    expect(state.activityLog[1].message).toBe('Crawling target site...');
+    state = runReducer(state, {
+      type: 'RUN_ERROR',
+      error: 'Gemini timeout',
+    });
+    expect(state.status).toBe('error');
+    expect(state.activityLog[2].kind).toBe('error');
+    expect(state.activityLog[2].message).toContain('Gemini timeout');
   });
 });

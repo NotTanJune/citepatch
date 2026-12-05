@@ -1,19 +1,45 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CapPill } from './CapPill';
-import { Search, ChevronDown, FileText, CheckCircle2, XCircle } from 'lucide-react';
+import { STAGE_FILLER_MESSAGES } from './LiveActivityBar';
+import { ActivityLogEntry, StageId } from '../hooks/useRunStream';
+import { Search, ChevronDown, FileText, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 
 interface ScoreboardPaneProps {
   understandData: { summary?: string; siteName?: string } | null;
   scoreboardRows: Array<{ query: string; category: string; matched: boolean; citationCount: number; snippet?: string }>;
+  isRunning?: boolean;
+  currentStage?: StageId;
+  activityLog?: ActivityLogEntry[];
 }
 
 export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
   understandData,
   scoreboardRows,
+  isRunning = false,
+  currentStage = 'understand',
+  activityLog = [],
 }) => {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
+  const [fillerIdx, setFillerIdx] = useState(0);
   const matchedCount = scoreboardRows.filter((r) => r.matched).length;
   const unroutedCount = scoreboardRows.length - matchedCount;
+
+  useEffect(() => {
+    setFillerIdx(0);
+  }, [currentStage]);
+
+  useEffect(() => {
+    if (!isRunning || scoreboardRows.length > 0) return;
+    const phrases = STAGE_FILLER_MESSAGES[currentStage] || STAGE_FILLER_MESSAGES.understand;
+    const timer = setInterval(() => {
+      setFillerIdx((prev) => (prev + 1) % phrases.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, [isRunning, scoreboardRows.length, currentStage]);
+
+  const activePhrases = STAGE_FILLER_MESSAGES[currentStage] || STAGE_FILLER_MESSAGES.understand;
+  const currentFiller = activePhrases[fillerIdx % activePhrases.length];
+  const recentLogs = activityLog.slice(-5);
 
   return (
     <section
@@ -23,14 +49,14 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
       {/* Pane Header */}
       <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
-          <CapPill line="NS" code="NS2" label="Live Scoreboard" />
+          <CapPill line="NS" code="LS" label="Live Scoreboard" />
           <h2 id="scoreboard-title" className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">
             20 buyer queries
           </h2>
         </div>
         <div className="flex items-center gap-2" aria-live="polite">
-          <CapPill line="NS" code="NS" label={`${unroutedCount} UNROUTED`} />
-          <CapPill line="EW" code="EW" label={`${matchedCount} CITED`} />
+          <CapPill line="NS" code="UR" label={`${unroutedCount} UNROUTED`} />
+          <CapPill line="EW" code="CT" label={`${matchedCount} CITED`} />
         </div>
       </div>
 
@@ -52,11 +78,43 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
       {/* Rows */}
       <div className="flex-1 overflow-y-auto">
         {scoreboardRows.length === 0 ? (
-          <div className="px-6 py-10 text-center text-[#4A5568] text-sm leading-relaxed">
-            <Search className="w-8 h-8 mx-auto mb-3 text-[#94A3B8]" aria-hidden />
-            Paste a product URL and press <strong className="font-semibold text-[#181D24]">Operate</strong>.
-            <br className="hidden sm:inline" /> The 20 buyer queries stream in here as Gemini answers them.
-          </div>
+          isRunning ? (
+            <div className="p-5 space-y-4">
+              <div className="flex items-center gap-3 p-3.5 rounded-xl bg-blue-50/60 border border-blue-200/80">
+                <Loader2 className="w-5 h-5 text-[#005EC4] animate-spin shrink-0" aria-hidden />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-[#181D24]">
+                    {currentStage === 'understand' ? 'Analyzing target website...' : 'Running buyer discovery queries...'}
+                  </p>
+                  <p key={fillerIdx} className="text-xs text-[#4A5568] mt-0.5 animate-row-in">
+                    {currentFiller}
+                  </p>
+                </div>
+              </div>
+
+              {recentLogs.length > 0 && (
+                <div className="rounded-xl bg-[#181D24] border border-[#2A313C] p-3.5 font-mono-chivo text-[11px] space-y-1.5">
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold mb-1">
+                    Live Stream Activity
+                  </div>
+                  {recentLogs.map((entry) => (
+                    <div key={entry.id} className="flex items-start gap-2 text-zinc-200 animate-row-in">
+                      <span className="text-zinc-500 shrink-0 tabular-nums">{entry.time}</span>
+                      <span className={entry.kind === 'error' ? 'text-[#FFB4A6]' : entry.kind === 'done' ? 'text-[#8BE3B0]' : 'text-zinc-200'}>
+                        {entry.message}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="px-6 py-10 text-center text-[#4A5568] text-sm leading-relaxed">
+              <Search className="w-8 h-8 mx-auto mb-3 text-[#94A3B8]" aria-hidden />
+              Paste a product URL and press <strong className="font-semibold text-[#181D24]">Operate</strong>.
+              <br className="hidden sm:inline" /> The 20 buyer queries stream in here as Gemini answers them.
+            </div>
+          )
         ) : (
           <ul className="divide-y divide-[#DCE1E9]">
             {scoreboardRows.map((row, idx) => {
@@ -85,9 +143,9 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
                           {row.category}
                         </span>
                         {row.matched ? (
-                          <CapPill line="EW" code="EW" label={`${row.citationCount} Citations`} />
+                          <CapPill line="EW" code="CT" label={`${row.citationCount} Citations`} />
                         ) : (
-                          <CapPill line="NS" code="NS" label="MISS" />
+                          <CapPill line="NS" code="MS" label="MISS" />
                         )}
                       </span>
                     </span>

@@ -2,6 +2,7 @@ import React, { useReducer, useEffect, useRef } from 'react';
 import { runReducer, initialRunState, StageId, StageInfo } from './hooks/useRunStream';
 import { LtaHeader } from './components/LtaHeader';
 import { InterchangeStrip } from './components/InterchangeStrip';
+import { LiveActivityBar } from './components/LiveActivityBar';
 import { ScoreboardPane } from './components/ScoreboardPane';
 import { ProofAndDiffPane } from './components/ProofAndDiffPane';
 
@@ -112,32 +113,51 @@ export function App() {
             case 'stage.update': {
               const stage = mapBackendStage(payload.stage);
               if (stage) {
-                dispatch({ type: 'STAGE_UPDATE', stage, status: mapBackendStatus(payload.status) });
+                dispatch({
+                  type: 'STAGE_UPDATE',
+                  stage,
+                  status: mapBackendStatus(payload.status),
+                  message: payload.message,
+                });
               }
               break;
             }
             case 'understand.ready': {
               const d = payload.data || payload;
+              const siteName = d.productName || d.siteName || 'target site';
               dispatch({
                 type: 'UNDERSTAND_READY',
                 data: {
-                  siteName: d.productName || d.siteName,
+                  siteName,
                   summary: d.oneLiner || d.whatItDoes || d.summary,
                 },
+              });
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'understand',
+                message: `Parsed site profile for ${siteName}`,
+                kind: 'done',
               });
               break;
             }
             case 'scoreboard.row': {
               const r = payload.row || payload;
+              const query = r.question || r.query || '';
+              const matched = Boolean(r.targetCited ?? r.matched);
               dispatch({
                 type: 'SCOREBOARD_ROW',
                 row: {
-                  query: r.question || r.query || '',
+                  query,
                   category: r.targetCited ? 'Cited' : r.mentionedWithoutLink ? 'Mentioned' : 'Uncited',
-                  matched: Boolean(r.targetCited ?? r.matched),
+                  matched,
                   citationCount: Array.isArray(r.citations) ? r.citations.length : (r.citationCount || 0),
                   snippet: r.answer || r.snippet,
                 },
+              });
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'scoreboard',
+                message: `Scoreboard ${payload.completed ?? ''}/${payload.total ?? 20}: ${matched ? 'CITED' : 'MISS'} on "${query.slice(0, 60)}"`,
               });
               break;
             }
@@ -151,10 +171,18 @@ export function App() {
                   passed: false,
                 })),
               });
+              const hashPrefix = payload.data?.sha256 ? ` (sha256: ${String(payload.data.sha256).slice(0, 8)})` : '';
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'freeze10',
+                message: `Locked ${rawTests.length} benchmark questions${hashPrefix}`,
+                kind: 'done',
+              });
               break;
             }
             case 'baseline.row': {
               const d = payload.data || payload.item || {};
+              const passed = Boolean(d.correct ?? d.passed);
               dispatch({
                 type: 'BASELINE_ROW',
                 metrics: payload.score !== undefined
@@ -162,9 +190,14 @@ export function App() {
                   : undefined,
                 item: {
                   question: d.question,
-                  passed: Boolean(d.correct ?? d.passed),
+                  passed,
                   reason: d.reason || d.geminiAnswer || d.evidence || '',
                 },
+              });
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'baseline',
+                message: `Baseline [${d.questionId || 'Q'}]: ${passed ? 'PASS' : 'FAIL'} (${(d.question || '').slice(0, 55)})`,
               });
               break;
             }
@@ -173,13 +206,26 @@ export function App() {
                 ? payload.files
                 : parseUnifiedDiff(payload.diff || '');
               dispatch({ type: 'PATCH_READY', files });
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'patchDiff',
+                message: `Generated unified git diff across ${files.length} file${files.length === 1 ? '' : 's'}`,
+                kind: 'done',
+              });
               break;
             }
             case 'preview.ready':
               dispatch({ type: 'PREVIEW_READY' });
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'patchDiff',
+                message: `Patched preview live at ${payload.previewUrl || 'preview server'}`,
+                kind: 'done',
+              });
               break;
             case 'after.row': {
               const d = payload.data || payload.item || {};
+              const passed = Boolean(d.correct ?? d.passed);
               dispatch({
                 type: 'AFTER_ROW',
                 metrics: payload.score !== undefined
@@ -187,9 +233,14 @@ export function App() {
                   : undefined,
                 item: {
                   question: d.question,
-                  passed: Boolean(d.correct ?? d.passed),
+                  passed,
                   reason: d.reason || d.geminiAnswer || d.evidence || '',
                 },
+              });
+              dispatch({
+                type: 'ACTIVITY_LOG',
+                stage: 'afterProof',
+                message: `After [${d.questionId || 'Q'}]: ${passed ? 'PASS' : 'FAIL'} (${(d.question || '').slice(0, 55)})`,
               });
               break;
             }
@@ -242,18 +293,21 @@ export function App() {
         onSelectStage={(stage) => dispatch({ type: 'SET_STAGE', stage })}
       />
 
-      {state.error && (
-        <div className="max-w-7xl w-full mx-auto px-4 md:px-6 pt-4">
-          <div role="alert" className="bg-red-50 border border-red-200 text-[#B5260E] rounded-lg px-4 py-2.5 text-xs font-medium break-words">
-            Run error: {state.error}
-          </div>
-        </div>
-      )}
+      <LiveActivityBar
+        status={starting && state.status === 'idle' ? 'running' : state.status}
+        currentStage={state.currentStage}
+        startedAt={state.startedAt}
+        activityLog={state.activityLog}
+        error={state.error}
+      />
 
       <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 items-stretch" data-region="interchange-workspace">
         <ScoreboardPane
           understandData={state.understandData}
           scoreboardRows={state.scoreboardRows}
+          isRunning={starting || state.status === 'running'}
+          currentStage={state.currentStage}
+          activityLog={state.activityLog}
         />
         <ProofAndDiffPane
           runId={state.runId}

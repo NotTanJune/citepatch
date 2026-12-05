@@ -9,13 +9,21 @@ export interface StageInfo {
 }
 
 export const STAGES: StageInfo[] = [
-  { id: 'understand', code: 'JB1', line: 'DT', name: 'Understand', status: 'pending' },
-  { id: 'scoreboard', code: 'NS2', line: 'NS', name: 'Scoreboard', status: 'pending' },
-  { id: 'freeze10', code: 'CC3', line: 'CC', name: 'Freeze 10', status: 'pending' },
-  { id: 'baseline', code: 'NS4', line: 'NS', name: 'Baseline', status: 'pending' },
-  { id: 'patchDiff', code: 'TE5', line: 'TE', name: 'Patch Diff', status: 'pending' },
-  { id: 'afterProof', code: 'EW6', line: 'EW', name: 'After Proof', status: 'pending' },
+  { id: 'understand', code: 'UN', line: 'DT', name: 'Understand', status: 'pending' },
+  { id: 'scoreboard', code: 'SB', line: 'NS', name: 'Scoreboard', status: 'pending' },
+  { id: 'freeze10', code: 'F10', line: 'CC', name: 'Freeze 10', status: 'pending' },
+  { id: 'baseline', code: 'BL', line: 'NS', name: 'Baseline', status: 'pending' },
+  { id: 'patchDiff', code: 'PD', line: 'TE', name: 'Patch Diff', status: 'pending' },
+  { id: 'afterProof', code: 'AP', line: 'EW', name: 'After Proof', status: 'pending' },
 ];
+
+export interface ActivityLogEntry {
+  id: string;
+  time: string;
+  stage: StageId;
+  message: string;
+  kind: 'event' | 'error' | 'done';
+}
 
 export interface RunState {
   runId: string | null;
@@ -29,6 +37,8 @@ export interface RunState {
   baselineMetrics: { score: number; total: number; details?: string };
   patchFiles: Array<{ path: string; status: 'added' | 'modified'; diff: string }>;
   afterMetrics: { score: number; total: number; details?: string };
+  activityLog: ActivityLogEntry[];
+  startedAt: number | null;
   error: string | null;
 }
 
@@ -36,7 +46,7 @@ export type RunAction =
   | { type: 'SET_URL'; url: string }
   | { type: 'START_RUN'; runId: string; url: string }
   | { type: 'SET_STAGE'; stage: StageId }
-  | { type: 'STAGE_UPDATE'; stage: StageId; status: StageInfo['status'] }
+  | { type: 'STAGE_UPDATE'; stage: StageId; status: StageInfo['status']; message?: string }
   | { type: 'UNDERSTAND_READY'; data: { summary?: string; siteName?: string } }
   | { type: 'SCOREBOARD_ROW'; row: { query: string; category: string; matched: boolean; citationCount: number; snippet?: string } }
   | { type: 'TESTS_FROZEN'; tests: Array<{ question: string; expectedAnswer: string; baselineReason?: string; afterReason?: string; passed: boolean }> }
@@ -44,9 +54,22 @@ export type RunAction =
   | { type: 'PATCH_READY'; files: Array<{ path: string; status: 'added' | 'modified'; diff: string }> }
   | { type: 'PREVIEW_READY' }
   | { type: 'AFTER_ROW'; metrics?: { score: number; total: number; details?: string }; item?: { question?: string; passed?: boolean; reason?: string } }
+  | { type: 'ACTIVITY_LOG'; stage: StageId; message: string; kind?: ActivityLogEntry['kind'] }
   | { type: 'RUN_COMPLETED' }
   | { type: 'RUN_ERROR'; error: string }
   | { type: 'RESET' };
+
+function makeLogEntry(stage: StageId, message: string, kind: ActivityLogEntry['kind'] = 'event'): ActivityLogEntry {
+  const now = new Date();
+  const time = now.toTimeString().slice(0, 8);
+  return {
+    id: `${now.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+    time,
+    stage,
+    message,
+    kind,
+  };
+}
 
 export const initialRunState: RunState = {
   runId: null,
@@ -67,6 +90,8 @@ export const initialRunState: RunState = {
   baselineMetrics: { score: 0, total: 0 },
   patchFiles: [],
   afterMetrics: { score: 0, total: 0 },
+  activityLog: [],
+  startedAt: null,
   error: null,
 };
 
@@ -82,6 +107,8 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         status: 'running',
         currentStage: 'understand',
         stages: { ...initialRunState.stages, understand: 'active' },
+        startedAt: Date.now(),
+        activityLog: [makeLogEntry('understand', `Started audit for ${action.url} (run ${action.runId})`)],
       };
     case 'SET_STAGE':
       return { ...state, currentStage: action.stage };
@@ -90,6 +117,14 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         ...state,
         stages: { ...state.stages, [action.stage]: action.status },
         currentStage: action.status === 'active' ? action.stage : state.currentStage,
+        activityLog: action.message
+          ? [...state.activityLog.slice(-99), makeLogEntry(action.stage, action.message, action.status === 'error' ? 'error' : action.status === 'completed' ? 'done' : 'event')]
+          : state.activityLog,
+      };
+    case 'ACTIVITY_LOG':
+      return {
+        ...state,
+        activityLog: [...state.activityLog.slice(-99), makeLogEntry(action.stage, action.message, action.kind || 'event')],
       };
     case 'UNDERSTAND_READY':
       return {
@@ -172,6 +207,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         ...state,
         status: 'completed',
         stages: Object.keys(state.stages).reduce((acc, k) => ({ ...acc, [k]: 'completed' }), {} as RunState['stages']),
+        activityLog: [...state.activityLog.slice(-99), makeLogEntry('afterProof', 'Audit and patch verification completed.', 'done')],
       };
     case 'RUN_ERROR':
       return {
@@ -182,6 +218,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         stages: Object.fromEntries(
           Object.entries(state.stages).map(([k, v]) => [k, v === 'active' ? 'error' : v])
         ) as RunState['stages'],
+        activityLog: [...state.activityLog.slice(-99), makeLogEntry(state.currentStage, `Error: ${action.error}`, 'error')],
       };
     case 'RESET':
       return initialRunState;
