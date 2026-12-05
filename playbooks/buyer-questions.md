@@ -1,4 +1,5 @@
 ---
+name: buyer-questions
 runner: interaction
 model: gemini-4-hydrogen
 thinking_level: low

@@ -1,4 +1,5 @@
 ---
+name: patch-pages
 runner: managed-agent
 model: gemini-4-hydrogen
 thinking_level: high

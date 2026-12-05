@@ -16,7 +16,7 @@ async function main() {
     });
     console.log("E2E completed successfully:", result);
   } catch (err) {
-    console.error("E2E failed:", err);
+    console.error("E2E failed:", err instanceof Error ? err.message : String(err));
     process.exit(1);
   }
 }

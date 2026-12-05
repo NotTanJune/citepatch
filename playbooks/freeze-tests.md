@@ -1,4 +1,5 @@
 ---
+name: freeze-tests
 runner: interaction
 model: gemini-4-hydrogen
 thinking_level: low

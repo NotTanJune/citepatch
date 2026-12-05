@@ -1,4 +1,5 @@
 ---
+name: patch-llms-txt
 runner: managed-agent
 model: gemini-4-hydrogen
 thinking_level: medium
