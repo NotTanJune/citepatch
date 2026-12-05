@@ -6,8 +6,7 @@ Paste any website URL and CitePatch checks whether AI assistants mention your pr
 
 ## Demo
 
-<!-- Drag and drop your demo video (.mp4 or .mov) here in GitHub -->
-> *Demo video coming soon.*
+https://github.com/user-attachments/assets/8a064cd4-30c8-4f00-8da1-cf6840c6fc7f
 
 ## What it does
 
