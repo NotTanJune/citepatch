@@ -6,7 +6,7 @@ Paste any website URL and CitePatch checks whether AI assistants mention your pr
 
 ## Demo
 
-https://github.com/user-attachments/assets/8a064cd4-30c8-4f00-8da1-cf6840c6fc7f
+https://github.com/user-attachments/assets/73700299-df66-4a8f-88e7-6dc87acc052a
 
 ## What it does
 
