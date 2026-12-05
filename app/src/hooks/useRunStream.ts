@@ -151,7 +151,9 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         : state.baselineMetrics.score + (action.item?.passed ? 1 : 0);
       const nextTotal = action.metrics
         ? action.metrics.total
-        : Math.max(state.testsFrozen.length, state.baselineMetrics.total + 1);
+        : state.testsFrozen.length > 0
+          ? state.testsFrozen.length
+          : state.baselineMetrics.total + 1;
       return {
         ...state,
         baselineMetrics: { score: nextScore, total: nextTotal, details: action.metrics?.details },
@@ -184,7 +186,9 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         : state.afterMetrics.score + (action.item?.passed ? 1 : 0);
       const nextTotal = action.metrics
         ? action.metrics.total
-        : Math.max(state.testsFrozen.length, state.afterMetrics.total + 1);
+        : state.testsFrozen.length > 0
+          ? state.testsFrozen.length
+          : state.afterMetrics.total + 1;
       return {
         ...state,
         afterMetrics: { score: nextScore, total: nextTotal, details: action.metrics?.details },

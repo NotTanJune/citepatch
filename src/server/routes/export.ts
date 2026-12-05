@@ -8,7 +8,7 @@ export const exportRouter = new Hono();
 
 exportRouter.get("/runs/:id/download.diff", async (c) => {
   const runId = c.req.param("id");
-  if (!runId || !/^[\w-]+$/.test(runId)) {
+  if (!runId || !/^[\w.-]+$/.test(runId) || runId.includes("..")) {
     return c.text("Invalid run ID", 400);
   }
 
@@ -25,7 +25,7 @@ exportRouter.get("/runs/:id/download.diff", async (c) => {
 
 exportRouter.get("/runs/:id/download.zip", async (c) => {
   const runId = c.req.param("id");
-  if (!runId || !/^[\w-]+$/.test(runId)) {
+  if (!runId || !/^[\w.-]+$/.test(runId) || runId.includes("..")) {
     return c.text("Invalid run ID", 400);
   }
 

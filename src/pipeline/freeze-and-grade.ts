@@ -90,8 +90,25 @@ export async function discoverEvaluationUrls(baseUrl: string): Promise<string[]>
     }
   };
 
-  // 1. Root / Homepage
-  addUrl(`${cleanedBase}/`);
+  // 1. Root / Homepage (GCS buckets serve /index.html rather than /)
+  let homeHtml = '';
+  try {
+    const rootRes = await fetch(`${cleanedBase}/`, { method: 'GET' });
+    if (rootRes.ok) {
+      addUrl(`${cleanedBase}/`);
+      homeHtml = await rootRes.text();
+    } else {
+      const idxRes = await fetch(`${cleanedBase}/index.html`, { method: 'GET' });
+      if (idxRes.ok) {
+        addUrl(`${cleanedBase}/index.html`);
+        homeHtml = await idxRes.text();
+      } else {
+        addUrl(`${cleanedBase}/`);
+      }
+    }
+  } catch {
+    addUrl(`${cleanedBase}/`);
+  }
 
   // 2. llms.txt
   const llmsUrl = `${cleanedBase}/llms.txt`;
@@ -102,7 +119,7 @@ export async function discoverEvaluationUrls(baseUrl: string): Promise<string[]>
     }
   } catch {}
 
-  // 3. sitemap.xml
+  // 3. sitemap.xml (map pathnames onto cleanedBase so GCS/preview origins discover all new guide pages)
   const sitemapUrl = `${cleanedBase}/sitemap.xml`;
   try {
     const res = await fetch(sitemapUrl, { method: 'GET' });
@@ -114,6 +131,12 @@ export async function discoverEvaluationUrls(baseUrl: string): Promise<string[]>
         let loc = match[1].trim();
         if (loc.startsWith('/')) {
           loc = `${cleanedBase}${loc}`;
+        } else if (!loc.startsWith(cleanedBase)) {
+          try {
+            const parsedLoc = new URL(loc);
+            const mapped = `${cleanedBase}${parsedLoc.pathname === '/' ? '/index.html' : parsedLoc.pathname}`;
+            loc = mapped;
+          } catch {}
         }
         if (loc.startsWith(cleanedBase)) {
           addUrl(loc);
@@ -123,29 +146,25 @@ export async function discoverEvaluationUrls(baseUrl: string): Promise<string[]>
   } catch {}
 
   // 4. Homepage internal links crawl
-  try {
-    const res = await fetch(`${cleanedBase}/`, { method: 'GET' });
-    if (res.ok) {
-      const html = await res.text();
-      const hrefRegex = /href=["']([^"']+)["']/g;
-      let match;
-      while ((match = hrefRegex.exec(html)) !== null && urls.length < 20) {
-        let href = match[1].trim();
-        if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('javascript:')) {
-          continue;
-        }
-        let fullUrl = href;
-        if (href.startsWith('/')) {
-          fullUrl = `${cleanedBase}${href}`;
-        } else if (!href.startsWith('http')) {
-          fullUrl = `${cleanedBase}/${href}`;
-        }
-        if (fullUrl.startsWith(cleanedBase)) {
-          addUrl(fullUrl);
-        }
+  if (homeHtml) {
+    const hrefRegex = /href=["']([^"']+)["']/g;
+    let match;
+    while ((match = hrefRegex.exec(homeHtml)) !== null && urls.length < 20) {
+      const href = match[1].trim();
+      if (href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('javascript:')) {
+        continue;
+      }
+      let fullUrl = href;
+      if (href.startsWith('/')) {
+        fullUrl = `${cleanedBase}${href}`;
+      } else if (!href.startsWith('http')) {
+        fullUrl = `${cleanedBase}/${href}`;
+      }
+      if (fullUrl.startsWith(cleanedBase)) {
+        addUrl(fullUrl);
       }
     }
-  } catch {}
+  }
 
   return urls.slice(0, 20);
 }

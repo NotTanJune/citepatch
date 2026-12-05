@@ -8,7 +8,7 @@ previewRouter.get("/:runId/*", async (c) => {
   const runId = c.req.param("runId");
   const wildcard = c.req.param("*") || "";
 
-  if (!runId || !/^[\w-]+$/.test(runId)) {
+  if (!runId || !/^[\w.-]+$/.test(runId) || runId.includes("..")) {
     return c.text("Invalid run ID", 400);
   }
 

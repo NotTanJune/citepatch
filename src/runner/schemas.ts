@@ -98,33 +98,17 @@ export const SCHEMAS = {
     },
   },
   grade: {
-    zod: EvaluationReportSchema,
+    zod: z.object({
+      correct: z.boolean(),
+      reason: z.string(),
+    }),
     jsonSchema: {
       type: 'object',
       properties: {
-        evaluatedBaseUrl: { type: 'string' },
-        discoveredUrls: { type: 'array', items: { type: 'string' } },
-        score: { type: 'number' },
-        total: { type: 'number' },
-        items: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              id: { type: 'string' },
-              question: { type: 'string' },
-              expectedAnswer: { type: 'string' },
-              geminiAnswer: { type: 'string' },
-              citedUrls: { type: 'array', items: { type: 'string' } },
-              correct: { type: 'boolean' },
-              reason: { type: 'string' },
-              decisionConfidence: { type: 'number' },
-            },
-            required: ['id', 'question', 'expectedAnswer', 'geminiAnswer', 'citedUrls', 'correct', 'reason'],
-          },
-        },
+        correct: { type: 'boolean' },
+        reason: { type: 'string' },
       },
-      required: ['evaluatedBaseUrl', 'discoveredUrls', 'score', 'total', 'items'],
+      required: ['correct', 'reason'],
     },
   },
 };

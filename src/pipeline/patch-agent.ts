@@ -246,19 +246,20 @@ Existing index.html (excerpt):
 ${existingIndex}
 
 Return a clean JSON patch bundle containing:
-1. 2 to 4 high-quality, human-readable HTML pages targeting the uncovered buyer question topics (never exceed 4 pages; inherit site styling and factual truth only).
-2. Updated index.html adding navigation links to the new pages AND valid FAQPage + SoftwareApplication/Organization JSON-LD.
-3. Full llms.txt content.
-4. Full valid sitemap.xml content listing all existing and new pages.`;
+1. 2 to 4 detailed, human-readable HTML guide pages (e.g. guides/<slug>.html) targeting the uncovered buyer question topics. Each page MUST contain concrete, thorough factual sections (<h2> headings, bullet lists, and an FAQ section answering buyer questions directly using only verified facts from understand.json, never one-sentence stubs).
+2. A valid JSON-LD <script type="application/ld+json"> block (SoftwareApplication + FAQPage) in jsonLdScript, plus a compact HTML <section> linking to the new guide pages in guideLinksHtml (so we inject cleanly into existing index.html without deleting existing markup).
+3. Comprehensive llms.txt content listing product summary, core capabilities, supported platforms, privacy/data facts, and links + summaries for all new guide pages.
+4. Valid sitemap.xml content listing existing and new pages.`;
 
   const structured = await runStructuredQuery<{
     pages: Array<{ path: string; html: string; summary: string }>;
-    indexHtml: string;
+    jsonLdScript: string;
+    guideLinksHtml: string;
     llmsTxt: string;
     sitemapXml: string;
   }>(opts.client, {
     input: prompt,
-    model: 'gemini-4-hydrogen',
+    model: 'gemini-3.5-flash-lite',
     thinkingLevel: 'low',
     schema: {
       type: 'object',
@@ -275,11 +276,12 @@ Return a clean JSON patch bundle containing:
             required: ['path', 'html', 'summary'],
           },
         },
-        indexHtml: { type: 'string' },
+        jsonLdScript: { type: 'string' },
+        guideLinksHtml: { type: 'string' },
         llmsTxt: { type: 'string' },
         sitemapXml: { type: 'string' },
       },
-      required: ['pages', 'indexHtml', 'llmsTxt', 'sitemapXml'],
+      required: ['pages', 'jsonLdScript', 'guideLinksHtml', 'llmsTxt', 'sitemapXml'],
     },
   });
 
@@ -293,9 +295,26 @@ Return a clean JSON patch bundle containing:
     filesChanged.push({ path: cleanRel, action: 'added', summary: page.summary, playbook: 'patch-pages.md' });
   }
 
-  if (structured.data.indexHtml) {
-    fs.writeFileSync(safeExtractPath(siteAfterDir, 'index.html'), structured.data.indexHtml, 'utf-8');
-    filesChanged.push({ path: 'index.html', action: 'modified', summary: 'Added JSON-LD structured data and guide links', playbook: 'patch-schema.md' });
+  const indexDest = safeExtractPath(siteAfterDir, 'index.html');
+  if (fs.existsSync(indexDest)) {
+    let updatedIndex = fs.readFileSync(indexDest, 'utf-8');
+    const jsonLd = (structured.data.jsonLdScript || '').trim();
+    const guideLinks = (structured.data.guideLinksHtml || '').trim();
+    if (jsonLd) {
+      const wrappedLd = jsonLd.includes('<script')
+        ? jsonLd
+        : `<script type="application/ld+json">\n${jsonLd}\n</script>`;
+      updatedIndex = updatedIndex.includes('</head>')
+        ? updatedIndex.replace('</head>', `  ${wrappedLd}\n</head>`)
+        : `${wrappedLd}\n${updatedIndex}`;
+    }
+    if (guideLinks) {
+      updatedIndex = updatedIndex.includes('</body>')
+        ? updatedIndex.replace('</body>', `\n${guideLinks}\n</body>`)
+        : `${updatedIndex}\n${guideLinks}`;
+    }
+    fs.writeFileSync(indexDest, updatedIndex, 'utf-8');
+    filesChanged.push({ path: 'index.html', action: 'modified', summary: 'Injected JSON-LD structured data and guide links', playbook: 'patch-schema.md' });
   }
   if (structured.data.llmsTxt) {
     fs.writeFileSync(safeExtractPath(siteAfterDir, 'llms.txt'), structured.data.llmsTxt, 'utf-8');

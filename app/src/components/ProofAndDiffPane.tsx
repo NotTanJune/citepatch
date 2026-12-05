@@ -24,17 +24,57 @@ function diffLineClass(line: string): string {
   return 'text-zinc-200';
 }
 
-const DiffBlock: React.FC<{ diff: string }> = ({ diff }) => (
-  <div className="bg-[#1E232B] rounded border border-[#2A313C] overflow-x-auto">
-    <pre className="text-[11px] leading-relaxed py-2 min-w-max">
-      {diff.trimEnd().split('\n').map((line, i) => (
-        <span key={i} className={`block px-3 whitespace-pre ${diffLineClass(line)}`}>
-          {line || ' '}
-        </span>
-      ))}
-    </pre>
-  </div>
-);
+function computeDiffStats(diff: string): { added: number; removed: number; compactLines: string[] } {
+  const rawLines = diff.trimEnd().split('\n');
+  let added = 0;
+  let removed = 0;
+  const compactLines: string[] = [];
+
+  for (const line of rawLines) {
+    if (line.startsWith('diff --git') || line.startsWith('index ') || line.startsWith('new file mode') || line.startsWith('---') || line.startsWith('+++')) {
+      continue;
+    }
+    if (line.startsWith('+')) {
+      added++;
+      compactLines.push(line.length > 260 ? `${line.slice(0, 260)} … (+${line.length - 260} chars)` : line);
+    } else if (line.startsWith('-')) {
+      removed++;
+      compactLines.push(line.length > 260 ? `${line.slice(0, 260)} … (+${line.length - 260} chars)` : line);
+    } else if (line.startsWith('@@')) {
+      compactLines.push(line);
+    }
+  }
+
+  return { added, removed, compactLines };
+}
+
+const DiffBlock: React.FC<{ lines: string[] }> = ({ lines }) => {
+  const MAX_LINES = 40;
+  const [showAll, setShowAll] = useState(false);
+  const visible = showAll ? lines : lines.slice(0, MAX_LINES);
+  const hiddenCount = Math.max(0, lines.length - MAX_LINES);
+
+  return (
+    <div className="bg-[#1E232B] rounded border border-[#2A313C] max-h-64 overflow-y-auto overflow-x-auto">
+      <pre className="text-[11px] leading-relaxed py-2">
+        {visible.map((line, i) => (
+          <span key={i} className={`block px-3 whitespace-pre-wrap break-words ${diffLineClass(line)}`}>
+            {line || ' '}
+          </span>
+        ))}
+      </pre>
+      {hiddenCount > 0 && !showAll && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="w-full py-1.5 text-[11px] font-semibold text-[#7FB2EE] hover:text-white bg-[#181D24] border-t border-[#2A313C] cursor-pointer"
+        >
+          Show {hiddenCount} more changed lines
+        </button>
+      )}
+    </div>
+  );
+};
 
 const ScoreCard: React.FC<{
   side: 'A' | 'B';
@@ -88,6 +128,7 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
   const [activeTab, setActiveTab] = useState<'proof' | 'diff'>('proof');
   const [viewMode, setViewMode] = useState<'raw' | 'preview'>('raw');
   const [expandedTest, setExpandedTest] = useState<number | null>(null);
+  const [expandedFile, setExpandedFile] = useState<number | null>(0);
 
   return (
     <section
@@ -204,22 +245,45 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
           </div>
 
           {viewMode === 'raw' || !runId ? (
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[#181D24] text-zinc-100 font-mono-chivo text-xs min-h-[200px] sm:min-h-[320px]">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[#181D24] text-zinc-100 font-mono-chivo text-xs min-h-[200px] sm:min-h-[320px] space-y-2">
               {patchFiles.length === 0 ? (
                 <div className="text-zinc-400 text-center py-12">
                   No patch files generated yet for this run.
                 </div>
               ) : (
-                patchFiles.map((file, idx) => (
-                  <div key={idx} className="mb-4 last:mb-0 animate-row-in">
-                    <div className="text-amber-400 font-bold mb-1.5 flex items-center gap-2 min-w-0">
-                      <FileCode className="w-4 h-4 shrink-0" aria-hidden />
-                      <span className="truncate">{file.path}</span>
-                      <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wider text-zinc-400">{file.status}</span>
+                patchFiles.map((file, idx) => {
+                  const isFileOpen = expandedFile === idx;
+                  const { added, removed, compactLines } = computeDiffStats(file.diff);
+                  return (
+                    <div key={idx} className="rounded-lg border border-[#2A313C] bg-[#1E232B]/70 overflow-hidden animate-row-in">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedFile(isFileOpen ? null : idx)}
+                        aria-expanded={isFileOpen}
+                        className="w-full px-3 py-2 flex items-center gap-2 text-left hover:bg-[#2A313C]/60 transition-colors cursor-pointer"
+                      >
+                        <FileCode className="w-4 h-4 text-amber-400 shrink-0" aria-hidden />
+                        <span className="text-amber-300 font-semibold truncate flex-1">{file.path}</span>
+                        <span className="shrink-0 text-[10px] font-bold text-[#8BE3B0] tabular-nums">+{added}</span>
+                        {removed > 0 && (
+                          <span className="shrink-0 text-[10px] font-bold text-[#FFB4A6] tabular-nums">-{removed}</span>
+                        )}
+                        <span className="shrink-0 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#2A313C] text-zinc-300">
+                          {file.status}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isFileOpen ? 'rotate-180' : ''}`}
+                          aria-hidden
+                        />
+                      </button>
+                      {isFileOpen && (
+                        <div className="p-2 border-t border-[#2A313C]">
+                          <DiffBlock lines={compactLines} />
+                        </div>
+                      )}
                     </div>
-                    <DiffBlock diff={file.diff} />
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           ) : (
