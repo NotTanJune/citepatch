@@ -209,8 +209,12 @@ export class ManagedAgentSession {
     prompt: string;
     sources?: Array<{ type: 'inline'; target: string; content: string }>;
     maxTotalTokens?: number;
+    previousInteractionId?: string;
+    environmentId?: string;
   }) {
-    const environment = options.sources
+    const environment = options.environmentId
+      ? { type: 'remote' as const, id: options.environmentId, sources: options.sources }
+      : options.sources
       ? { type: 'remote' as const, sources: options.sources }
       : undefined;
 
@@ -225,6 +229,7 @@ export class ManagedAgentSession {
       input: options.prompt,
       environment,
       agent_config: agentConfig,
+      previous_interaction_id: options.previousInteractionId,
     });
 
     const environment_id = response?.environment_id || response?.environmentId;
