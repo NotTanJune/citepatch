@@ -63,30 +63,33 @@ export function extractCitations(interaction: any): {
       }
     }
 
-    if (step.type === 'model_output' || step.content?.parts || step.parts) {
-      const parts = step.content?.parts || step.parts || [];
-      for (const part of parts) {
-        if (part.annotations) {
-          for (const ann of part.annotations) {
-            const cite = ann.urlCitation || ann;
-            const url = cite.url;
-            if (url && !citationsMap.has(url)) {
-              let domain = '';
-              try {
-                const parsed = new URL(url);
-                domain = parsed.hostname.replace(/^www\./, '');
-              } catch {
-                domain = url;
-              }
-              citationsMap.set(url, {
-                url,
-                title: cite.title || domain,
-                domain,
-                startIndex: cite.startIndex,
-                endIndex: cite.endIndex,
-              });
-            }
+    // A model_output step has step.content as an array of blocks, OR parts
+    const contentBlocks = Array.isArray(step.content)
+      ? step.content
+      : step.content?.parts || step.parts || (typeof step.content === 'string' ? [{ text: step.content }] : []);
+
+    for (const block of contentBlocks) {
+      const annotations = block.annotations || block.annotationList?.annotations || [];
+      for (const ann of annotations) {
+        const cite = ann.urlCitation || ann;
+        const url = cite.url || ann.url;
+        if (url && !citationsMap.has(url)) {
+          let domain = '';
+          try {
+            const parsed = new URL(url);
+            domain = parsed.hostname.replace(/^www\./, '');
+          } catch {
+            domain = url;
           }
+          const startIndex = cite.start_index ?? cite.startIndex;
+          const endIndex = cite.end_index ?? cite.endIndex;
+          citationsMap.set(url, {
+            url,
+            title: cite.title || domain,
+            domain,
+            startIndex,
+            endIndex,
+          });
         }
       }
     }
@@ -198,6 +201,8 @@ export async function runUrlContextQuery(
 }
 
 export class ManagedAgentSession {
+  private lastEnvironmentId?: string;
+
   constructor(private client: ReturnType<typeof createGeminiClient>) {}
 
   async runInteraction(options: {
@@ -222,23 +227,48 @@ export class ManagedAgentSession {
       agent_config: agentConfig,
     });
 
-    return response;
+    const environment_id = response?.environment_id || response?.environmentId;
+    if (environment_id) {
+      this.lastEnvironmentId = environment_id;
+    }
+
+    return {
+      ...response,
+      environment_id,
+    };
   }
 
-  async listFiles() {
-    return await (this.client.v1beta.environments as any).files.list();
+  async listFiles(environmentId?: string) {
+    const env = environmentId || this.lastEnvironmentId;
+    return await (this.client.v1beta.environments as any).files.list({
+      environment: env,
+    });
   }
 
-  async downloadFile(path: string) {
-    return await (this.client.v1beta.environments as any).files.download({ path });
+  async downloadFile(environmentId: string | undefined, path: string) {
+    const env = environmentId || this.lastEnvironmentId;
+    return await (this.client.v1beta.environments as any).files.download({
+      environment: env,
+      path,
+    });
   }
 
-  async uploadFile(path: string, content: string) {
-    return await (this.client.v1beta.environments as any).files.upload({ path, content });
+  async uploadFile(environmentId: string | undefined, path: string, content: string, mimeType?: string) {
+    const env = environmentId || this.lastEnvironmentId;
+    return await (this.client.v1beta.environments as any).files.upload({
+      environment: env,
+      path,
+      file: content,
+      mime_type: mimeType || 'application/json',
+      overwrite: true,
+    });
   }
 }
 
 function extractOutputText(response: any): string {
+  if (typeof response?.output_text === 'string') {
+    return response.output_text;
+  }
   if (response?.outputs?.[0]?.text) {
     return response.outputs[0].text;
   }
@@ -250,8 +280,14 @@ function extractOutputText(response: any): string {
   }
   const steps = response?.steps || [];
   for (const step of steps) {
-    if (step.type === 'model_output' && step.content?.parts?.[0]?.text) {
-      return step.content.parts[0].text;
+    if (step.type === 'model_output') {
+      if (Array.isArray(step.content)) {
+        const textBlock = step.content.find((b: any) => b.type === 'text' && b.text);
+        if (textBlock?.text) return textBlock.text;
+      }
+      if (step.content?.parts?.[0]?.text) {
+        return step.content.parts[0].text;
+      }
     }
   }
   return '';

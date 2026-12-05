@@ -29,36 +29,33 @@ describe('Gemini Client & Helpers', () => {
         },
         {
           type: 'model_output',
-          content: {
-            parts: [
-              {
-                text: 'According to Example and Test.',
-                annotations: [
-                  {
-                    type: 'url_citation',
-                    urlCitation: {
-                      url: 'https://www.example.com/page',
-                      title: 'Example Page',
-                    },
-                  },
-                  {
-                    type: 'url_citation',
-                    urlCitation: {
-                      url: 'https://www.example.com/page', // duplicate with exact same URL
-                      title: 'Example Page Duplicate',
-                    },
-                  },
-                  {
-                    type: 'url_citation',
-                    urlCitation: {
-                      url: 'https://test.org/doc',
-                      title: 'Test Doc',
-                    },
-                  },
-                ],
-              },
-            ],
-          },
+          content: [
+            {
+              type: 'text',
+              text: 'According to Example and Test.',
+              annotations: [
+                {
+                  type: 'url_citation',
+                  url: 'https://www.example.com/page',
+                  title: 'Example Page',
+                  start_index: 0,
+                  end_index: 10,
+                },
+                {
+                  type: 'url_citation',
+                  url: 'https://www.example.com/page', // duplicate with exact same URL
+                  title: 'Example Page Duplicate',
+                },
+                {
+                  type: 'url_citation',
+                  url: 'https://test.org/doc',
+                  title: 'Test Doc',
+                  start_index: 12,
+                  end_index: 20,
+                },
+              ],
+            },
+          ],
         },
       ],
     };
@@ -69,11 +66,15 @@ describe('Gemini Client & Helpers', () => {
       url: 'https://www.example.com/page',
       domain: 'example.com',
       title: 'Example Page',
+      startIndex: 0,
+      endIndex: 10,
     });
     expect(citations[1]).toMatchObject({
       url: 'https://test.org/doc',
       domain: 'test.org',
       title: 'Test Doc',
+      startIndex: 12,
+      endIndex: 20,
     });
     expect(urlRetrievals).toHaveLength(1);
     expect(urlRetrievals[0]).toMatchObject({
@@ -109,7 +110,7 @@ describe('Gemini Client & Helpers', () => {
 
   it('retries search query on gemini-3.5-flash-lite when gemini-4-hydrogen throws 403', async () => {
     const createMock = vi.fn().mockRejectedValueOnce({ status: 403, message: 'Forbidden' }).mockResolvedValueOnce({
-      outputs: [{ text: 'Fallback search result' }],
+      output_text: 'Fallback search result',
       steps: [],
     });
 

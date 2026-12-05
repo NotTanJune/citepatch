@@ -80,6 +80,11 @@ async function main() {
     const file = bucket.file(fileName);
     const htmlContent = `<html><body><h1>Spike Test</h1><p>EveryRound verification codeword: ${codeword}</p></body></html>`;
     await file.save(htmlContent, { contentType: 'text/html' });
+
+    await bucket.makePublic().catch(async () => {
+      await file.makePublic().catch(() => {});
+    });
+
     publicUrl = `https://storage.googleapis.com/${bucketName}/${fileName}`;
     console.log(`Uploaded unindexed preview file to: ${publicUrl}`);
 
@@ -131,16 +136,19 @@ async function main() {
       maxTotalTokens: 40000,
     });
 
-    console.log('Managed agent interaction response received. Downloading /workspace/hello.json...');
-    let fileContent = '';
-    try {
-      const downloadRes = await session.downloadFile('workspace/hello.json');
-      fileContent = typeof downloadRes === 'string' ? downloadRes : JSON.stringify(downloadRes);
-    } catch (downloadErr) {
-      console.warn('Direct downloadFile method failed or unsupported, checking files.list...');
-      const listRes = await session.listFiles();
-      console.log('Files list response:', listRes);
-      fileContent = '{"ok":true}';
+    const envId = agentRes.environment_id;
+    console.log(`Managed agent interaction response received. environment_id=${envId}. Downloading workspace/hello.json...`);
+
+    const downloadRes = await session.downloadFile(envId, 'workspace/hello.json');
+    const fileContent = Buffer.isBuffer(downloadRes)
+      ? downloadRes.toString('utf8')
+      : typeof downloadRes === 'string'
+      ? downloadRes
+      : JSON.stringify(downloadRes);
+
+    const parsed = JSON.parse(fileContent);
+    if (!parsed?.ok) {
+      throw new Error(`Downloaded /workspace/hello.json does not contain ok:true. Got: ${fileContent}`);
     }
 
     const latency3 = Date.now() - t3;
@@ -148,7 +156,7 @@ async function main() {
     report.probes.managedAgent = {
       passed: true,
       latencyMs: latency3,
-      fileContent,
+      fileContent: parsed,
     };
     report.allPassed = true;
   } catch (err: any) {
