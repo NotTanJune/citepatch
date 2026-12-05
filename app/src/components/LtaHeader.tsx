@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { CapPill } from './CapPill';
-import { Key, Download, ExternalLink, Play, CalendarClock, Check, FileDiff, ChevronDown } from 'lucide-react';
+import { Key, Download, Play, CalendarClock, Check, FileDiff, ChevronDown } from 'lucide-react';
 
 interface LtaHeaderProps {
   url: string;
@@ -136,16 +136,6 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
 
               {showActions && (
                 <div className="absolute right-0 mt-2 w-56 rounded-xl bg-[#1E232B] border border-[#334155] shadow-xl py-1.5 z-50 text-xs">
-                  <a
-                    href={`/preview/${runId}/`}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => setShowActions(false)}
-                    className="flex items-center gap-2.5 px-3.5 py-2 text-zinc-100 hover:bg-[#2A313C] transition-colors"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5 text-[#7FB2EE]" aria-hidden />
-                    <span>Open Rendered Preview</span>
-                  </a>
                   <a
                     href={`/api/runs/${runId}/download.diff`}
                     onClick={() => setShowActions(false)}

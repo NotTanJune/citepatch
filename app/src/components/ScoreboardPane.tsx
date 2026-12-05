@@ -51,25 +51,30 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
         <div className="flex items-center gap-2 min-w-0">
           <CapPill line="NS" code="LS" label="Live Scoreboard" />
           <h2 id="scoreboard-title" className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">
-            20 buyer queries
+            Users search for
           </h2>
         </div>
         <div className="flex items-center gap-2" aria-live="polite">
-          <CapPill line="NS" code="UR" label={`${unroutedCount} UNROUTED`} />
+          <CapPill line="NS" code="NC" label={`${unroutedCount} NOT CITED`} />
           <CapPill line="EW" code="CT" label={`${matchedCount} CITED`} />
         </div>
       </div>
 
-      {/* Understand Summary */}
+      {/* Prominent Site Understanding Card */}
       {understandData && (
-        <div className="bg-blue-50/50 border-b border-blue-100 p-3.5 flex items-start gap-3">
-          <FileText className="w-5 h-5 text-[#005EC4] shrink-0 mt-0.5" aria-hidden />
-          <div className="text-xs min-w-0">
-            <h3 className="font-semibold text-[#181D24] mb-0.5 break-words">
-              Site understanding: {understandData.siteName || 'Target URL'}
+        <div className="bg-gradient-to-br from-blue-50/90 to-[#FFFFFF] border-b border-blue-200/80 p-5 flex items-start gap-3.5 animate-row-in">
+          <div className="w-9 h-9 rounded-lg bg-[#005EC4]/10 border border-[#005EC4]/20 flex items-center justify-center shrink-0 mt-0.5">
+            <FileText className="w-5 h-5 text-[#005EC4]" aria-hidden />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#005EC4] mb-1">
+              Site Understanding
+            </div>
+            <h3 className="text-base sm:text-lg font-bold text-[#181D24] mb-1 break-words leading-snug">
+              {understandData.siteName || 'Target Website'}
             </h3>
-            <p className="text-[#4A5568] leading-relaxed break-words">
-              {understandData.summary || 'Crawled and parsed. Ready to run the buyer queries.'}
+            <p className="text-sm text-[#334155] leading-relaxed break-words">
+              {understandData.summary || 'Crawled and parsed. Ready to test what users search for.'}
             </p>
           </div>
         </div>
@@ -116,57 +121,63 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
             </div>
           )
         ) : (
-          <ul className="divide-y divide-[#DCE1E9]">
-            {scoreboardRows.map((row, idx) => {
-              const isExpanded = expandedIndex === idx;
-              const panelId = `score-row-${idx}`;
-              return (
-                <li key={idx} className="animate-row-in">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedIndex(isExpanded ? null : idx)}
-                    aria-expanded={isExpanded}
-                    aria-controls={panelId}
-                    className="w-full text-left px-4 py-3 pointer-coarse:min-h-11 flex items-start sm:items-center gap-2.5 cursor-pointer hover:bg-[#F7F8FA] transition-colors"
-                  >
-                    {row.matched ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#009645] shrink-0 mt-0.5 sm:mt-0" aria-label="Cited" />
-                    ) : (
-                      <XCircle className="w-4 h-4 text-[#D42E12] shrink-0 mt-0.5 sm:mt-0" aria-label="Not cited" />
-                    )}
-                    <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                      <span className="text-[13px] sm:text-xs font-medium text-[#181D24] line-clamp-2 sm:line-clamp-1 sm:flex-1 min-w-0">
-                        {row.query}
-                      </span>
-                      <span className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-[#F1F4F8] text-[#4A5568] font-mono-chivo">
-                          {row.category}
+          <div>
+            {/* Clear column headers */}
+            <div className="px-4 py-2 bg-[#F7F8FA] border-b border-[#DCE1E9] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              <span>Users search for</span>
+              <span>AI cites your site?</span>
+            </div>
+            <ul className="divide-y divide-[#DCE1E9]">
+              {scoreboardRows.map((row, idx) => {
+                const isExpanded = expandedIndex === idx;
+                const panelId = `score-row-${idx}`;
+                return (
+                  <li key={idx} className="animate-row-in">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedIndex(isExpanded ? null : idx)}
+                      aria-expanded={isExpanded}
+                      aria-controls={panelId}
+                      className="w-full text-left px-4 py-3 pointer-coarse:min-h-11 flex items-start sm:items-center gap-2.5 cursor-pointer hover:bg-[#F7F8FA] transition-colors"
+                    >
+                      {row.matched ? (
+                        <CheckCircle2 className="w-4 h-4 text-[#009645] shrink-0 mt-0.5 sm:mt-0" aria-label="Cited" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-[#D42E12] shrink-0 mt-0.5 sm:mt-0" aria-label="Not cited" />
+                      )}
+                      <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+                        <span className="text-[13px] sm:text-xs font-medium text-[#181D24] line-clamp-2 sm:line-clamp-1 sm:flex-1 min-w-0">
+                          {row.query}
                         </span>
-                        {row.matched ? (
-                          <CapPill line="EW" code="CT" label={`${row.citationCount} Citations`} />
-                        ) : (
-                          <CapPill line="NS" code="MS" label="MISS" />
-                        )}
+                        <span className="flex items-center gap-2 shrink-0">
+                          {row.matched ? (
+                            <CapPill line="EW" code="CT" label={`Cited (${row.citationCount})`} />
+                          ) : (
+                            <CapPill line="NS" code="MS" label="Not cited" />
+                          )}
+                        </span>
                       </span>
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-[#64748B] shrink-0 mt-0.5 sm:mt-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                      aria-hidden
-                    />
-                  </button>
+                      <ChevronDown
+                        className={`w-4 h-4 text-[#64748B] shrink-0 mt-0.5 sm:mt-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        aria-hidden
+                      />
+                    </button>
 
-                  {isExpanded && (
-                    <div id={panelId} className="px-4 pb-3 pt-2 bg-[#F7F8FA] border-t border-[#DCE1E9] text-xs space-y-2">
-                      <p className="font-semibold text-[#4A5568]">Rival frequency and citation snippet</p>
-                      <p className="font-mono-chivo text-[11px] leading-relaxed text-[#181D24] bg-white p-2.5 rounded border border-[#DCE1E9] whitespace-pre-wrap break-words">
-                        {row.snippet || 'No citation snippet recorded for this query.'}
-                      </p>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    {isExpanded && (
+                      <div id={panelId} className="px-4 pb-3 pt-2 bg-[#F7F8FA] border-t border-[#DCE1E9] text-xs space-y-2">
+                        <p className="font-semibold text-[#4A5568]">
+                          {row.matched ? 'AI answer citing your site' : 'AI answer (competitors cited instead of your site)'}
+                        </p>
+                        <p className="font-mono-chivo text-[11px] leading-relaxed text-[#181D24] bg-white p-2.5 rounded border border-[#DCE1E9] whitespace-pre-wrap break-words">
+                          {row.snippet || 'No citation snippet recorded for this query.'}
+                        </p>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
       </div>
     </section>

@@ -45,8 +45,9 @@ function parseUnifiedDiff(diffText: string): Array<{ path: string; status: 'adde
   }
   return sections.map((section) => {
     const firstLine = section.split('\n')[0] || '';
-    const match = firstLine.match(/a\/(.+?)\s+b\/(.+)/);
-    const filePath = match ? match[2] : firstLine.trim() || 'patch.diff';
+    const match = firstLine.match(/(?:^|\s)(?:a|b|aa|ab|bb)\/(.+?)\s+(?:a|b|aa|ab|bb)\/(.+?)\s*$/);
+    const filePath = (match ? match[2] : firstLine.trim().split(/\s+/).pop() || 'patch.diff')
+      .replace(/^(?:aa|ab|bb|a|b)\//, '');
     const isAdded = section.includes('new file mode');
     return {
       path: filePath,

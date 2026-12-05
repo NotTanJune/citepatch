@@ -30,7 +30,7 @@ export const STAGE_FILLER_MESSAGES: Record<StageId, string[]> = {
   ],
   baseline: [
     'Loading live target site URLs into Gemini URL Context...',
-    'Grading Side A baseline answers against frozen ground truth...',
+    'Grading Before (baseline) answers against frozen ground truth...',
     'Recording citation evidence and missing-fact reasons per question...',
     'Computing pre-patch baseline pass score...',
   ],
@@ -45,8 +45,8 @@ export const STAGE_FILLER_MESSAGES: Record<StageId, string[]> = {
   afterProof: [
     'Loading patched preview URLs into Gemini URL Context...',
     'Re-running the exact same 10 locked benchmark questions...',
-    'Grading Side B patched answers against frozen expected facts...',
-    'Measuring Side A baseline vs Side B patched citation lift...',
+    'Grading After (patched) answers against frozen expected facts...',
+    'Measuring Before vs After citation lift...',
   ],
 };
 

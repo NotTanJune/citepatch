@@ -33,10 +33,18 @@ export interface RunState {
   stages: Record<StageId, StageInfo['status']>;
   understandData: { summary?: string; siteName?: string } | null;
   scoreboardRows: Array<{ query: string; category: string; matched: boolean; citationCount: number; snippet?: string }>;
-  testsFrozen: Array<{ question: string; expectedAnswer: string; baselineReason?: string; afterReason?: string; passed: boolean }>;
-  baselineMetrics: { score: number; total: number; details?: string };
+  testsFrozen: Array<{
+    question: string;
+    expectedAnswer: string;
+    baselineReason?: string;
+    baselinePassed?: boolean;
+    afterReason?: string;
+    afterPassed?: boolean;
+    passed: boolean;
+  }>;
+  baselineMetrics: { score: number; total: number; evaluated: number; done: boolean; details?: string };
   patchFiles: Array<{ path: string; status: 'added' | 'modified'; diff: string }>;
-  afterMetrics: { score: number; total: number; details?: string };
+  afterMetrics: { score: number; total: number; evaluated: number; done: boolean; details?: string };
   activityLog: ActivityLogEntry[];
   startedAt: number | null;
   error: string | null;
@@ -49,7 +57,18 @@ export type RunAction =
   | { type: 'STAGE_UPDATE'; stage: StageId; status: StageInfo['status']; message?: string }
   | { type: 'UNDERSTAND_READY'; data: { summary?: string; siteName?: string } }
   | { type: 'SCOREBOARD_ROW'; row: { query: string; category: string; matched: boolean; citationCount: number; snippet?: string } }
-  | { type: 'TESTS_FROZEN'; tests: Array<{ question: string; expectedAnswer: string; baselineReason?: string; afterReason?: string; passed: boolean }> }
+  | {
+      type: 'TESTS_FROZEN';
+      tests: Array<{
+        question: string;
+        expectedAnswer: string;
+        baselineReason?: string;
+        baselinePassed?: boolean;
+        afterReason?: string;
+        afterPassed?: boolean;
+        passed: boolean;
+      }>;
+    }
   | { type: 'BASELINE_ROW'; metrics?: { score: number; total: number; details?: string }; item?: { question?: string; passed?: boolean; reason?: string } }
   | { type: 'PATCH_READY'; files: Array<{ path: string; status: 'added' | 'modified'; diff: string }> }
   | { type: 'PREVIEW_READY' }
@@ -87,9 +106,9 @@ export const initialRunState: RunState = {
   understandData: null,
   scoreboardRows: [],
   testsFrozen: [],
-  baselineMetrics: { score: 0, total: 0 },
+  baselineMetrics: { score: 0, total: 0, evaluated: 0, done: false },
   patchFiles: [],
-  afterMetrics: { score: 0, total: 0 },
+  afterMetrics: { score: 0, total: 0, evaluated: 0, done: false },
   activityLog: [],
   startedAt: null,
   error: null,
@@ -117,6 +136,14 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         ...state,
         stages: { ...state.stages, [action.stage]: action.status },
         currentStage: action.status === 'active' ? action.stage : state.currentStage,
+        baselineMetrics:
+          action.stage === 'baseline' && action.status === 'completed'
+            ? { ...state.baselineMetrics, done: true }
+            : state.baselineMetrics,
+        afterMetrics:
+          action.stage === 'afterProof' && action.status === 'completed'
+            ? { ...state.afterMetrics, done: true }
+            : state.afterMetrics,
         activityLog: action.message
           ? [...state.activityLog.slice(-99), makeLogEntry(action.stage, action.message, action.status === 'error' ? 'error' : action.status === 'completed' ? 'done' : 'event')]
           : state.activityLog,
@@ -146,6 +173,7 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         currentStage: 'baseline',
       };
     case 'BASELINE_ROW': {
+      const nextEvaluated = state.baselineMetrics.evaluated + 1;
       const nextScore = action.metrics
         ? action.metrics.score
         : state.baselineMetrics.score + (action.item?.passed ? 1 : 0);
@@ -153,14 +181,25 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         ? action.metrics.total
         : state.testsFrozen.length > 0
           ? state.testsFrozen.length
-          : state.baselineMetrics.total + 1;
+          : nextEvaluated;
+      const isDone = nextTotal > 0 && nextEvaluated >= nextTotal;
       return {
         ...state,
-        baselineMetrics: { score: nextScore, total: nextTotal, details: action.metrics?.details },
+        baselineMetrics: {
+          score: nextScore,
+          total: nextTotal,
+          evaluated: nextEvaluated,
+          done: state.baselineMetrics.done || isDone,
+          details: action.metrics?.details,
+        },
         testsFrozen: action.item?.question
           ? state.testsFrozen.map((t) =>
               t.question === action.item?.question
-                ? { ...t, baselineReason: action.item.reason ?? t.baselineReason }
+                ? {
+                    ...t,
+                    baselineReason: action.item.reason ?? t.baselineReason,
+                    baselinePassed: action.item.passed ?? t.baselinePassed,
+                  }
                 : t
             )
           : state.testsFrozen,
@@ -175,12 +214,14 @@ export function runReducer(state: RunState, action: RunAction): RunState {
       return {
         ...state,
         patchFiles: action.files,
+        baselineMetrics: { ...state.baselineMetrics, done: state.baselineMetrics.evaluated > 0 ? true : state.baselineMetrics.done },
         stages: { ...state.stages, baseline: 'completed', patchDiff: 'completed', afterProof: 'active' },
         currentStage: 'afterProof',
       };
     case 'PREVIEW_READY':
       return state;
     case 'AFTER_ROW': {
+      const nextEvaluated = state.afterMetrics.evaluated + 1;
       const nextScore = action.metrics
         ? action.metrics.score
         : state.afterMetrics.score + (action.item?.passed ? 1 : 0);
@@ -188,16 +229,24 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         ? action.metrics.total
         : state.testsFrozen.length > 0
           ? state.testsFrozen.length
-          : state.afterMetrics.total + 1;
+          : nextEvaluated;
+      const isDone = nextTotal > 0 && nextEvaluated >= nextTotal;
       return {
         ...state,
-        afterMetrics: { score: nextScore, total: nextTotal, details: action.metrics?.details },
+        afterMetrics: {
+          score: nextScore,
+          total: nextTotal,
+          evaluated: nextEvaluated,
+          done: state.afterMetrics.done || isDone,
+          details: action.metrics?.details,
+        },
         testsFrozen: action.item?.question
           ? state.testsFrozen.map((t) =>
               t.question === action.item?.question
                 ? {
                     ...t,
                     afterReason: action.item.reason ?? t.afterReason,
+                    afterPassed: action.item.passed ?? t.afterPassed,
                     passed: action.item.passed ?? t.passed,
                   }
                 : t
@@ -210,6 +259,8 @@ export function runReducer(state: RunState, action: RunAction): RunState {
       return {
         ...state,
         status: 'completed',
+        baselineMetrics: { ...state.baselineMetrics, done: state.baselineMetrics.total > 0 || state.baselineMetrics.evaluated > 0 },
+        afterMetrics: { ...state.afterMetrics, done: state.afterMetrics.total > 0 || state.afterMetrics.evaluated > 0 },
         stages: Object.keys(state.stages).reduce((acc, k) => ({ ...acc, [k]: 'completed' }), {} as RunState['stages']),
         activityLog: [...state.activityLog.slice(-99), makeLogEntry('afterProof', 'Audit and patch verification completed.', 'done')],
       };
