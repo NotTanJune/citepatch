@@ -1,102 +1,41 @@
-# JustBuildLah (AI-Visibility Patch Agent)
+# CitePatch
 
-Paste a URL. An open-source Gemini 4 agent shows who Gemini recommends instead of you, locks a 10-question test set before writing a line of code, authors a surgical site patch (new gap pages, JSON-LD structured data, `llms.txt`, `sitemap.xml`) as a mergeable git diff, serves a live preview, and proves the patch worked with an identical before/after URL-context test.
+**CitePatch** is an open-source Gemini agent that audits why AI assistants skip your website in buyer answers, writes a grounded, mergeable `git diff` patch, and proves with non-circular before/after grading that your site became easier for AI answers to use and cite.
 
-## Architecture
+- **Live Demo:** https://justbuildlah-40179986580.asia-southeast1.run.app
+- **Repository:** https://github.com/NotTanJune/citepatch
 
-![JustBuildLah 9-Step Pipeline (Excalidraw)](docs/architecture.svg)
-
-> Editable source: [docs/architecture.excalidraw](docs/architecture.excalidraw) (open in [excalidraw.com](https://excalidraw.com) to inspect or modify).
-
-There are **9 pipeline steps** (8 execution stages plus human approval/export), persisted step-by-step under `runs/<id>/`:
-
-- **`playbooks/`**: 9 Markdown instruction files with YAML frontmatter (`understand.md`, `buyer-questions.md`, `scoreboard.md`, `freeze-tests.md`, `grade.md`, `patch-pages.md`, `patch-schema.md`, `patch-llms-txt.md`, `patch-sitemap.md`). Add a new `.md` file to extend the agent without modifying orchestration code.
-- **`src/crawler/` & `src/runner/`**: Polite 20-page BFS site crawler (`site-before/` mirror) and generic Markdown playbook runner (`@google/genai` `>= 3.2.0` Interactions API + `antigravity-preview-09-2026` Managed Agent support).
-- **`src/pipeline/`**: Concurrent SSE scoreboard, SHA-256 locked 10-question test freezer, symmetric `<= 20`-URL `url_context` evaluator (Baseline vs. After), and non-circular patch orchestrator (`expectedAnswer` stripped before patching).
-- **`src/server/` & `src/preview/`**: Hono API server with SSE replay (`events.jsonl`), `/preview/:runId/*` static preview hosting (plus public GCS sync for local dev), `.diff` / `.zip` export, and weekly cron trigger scheduling (`/api/runs/:id/schedule`).
-- **`app/`**: React 19 + Tailwind CSS v4 frontend styled with a Singapore LTA MRT Interchange & Cap-Pill system (`NS` Red uncited, `EW` Green cited, `CC` Amber sealed test lock, `DT` Blue primary actions, `TE` Brown patch stage).
-- **`runs/<id>/`**: Replayable artifact ledger (`crawl.json`, `understand.json`, `questions.json`, `scoreboard.json`, `frozen-tests.json`, `baseline.json`, `patch-summary.json`, `patch.diff`, `after.json`, `events.jsonl`).
-- **`Dockerfile`**: Multi-stage production container for one-command Google Cloud Run deploy.
-
-## Quickstart (Local + BYO Gemini Key)
-
-### Prerequisites
-- [Bun](https://bun.sh) (`>= 1.3`) and Node.js (`>= 22`)
-- A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) (works on **Free Tier** out of the box!)
-
-### 1. Install & Configure
-```bash
-bun install
-cp .env.example .env
-# Add your GEMINI_API_KEY=... to .env (or paste it directly in the UI header's BYO Gemini Key bar)
-```
-
-### 2. Run Locally
-```bash
-# Terminal 1: Backend API + /preview server (port 8080)
-bun run dev:server
-
-# Terminal 2: Vite React UI (port 5173, proxies /api and /preview to :8080)
-bun run dev:app
-```
-
-Or build and serve everything from one process at `http://localhost:8080`:
-```bash
-bun run build
-bun run start
-```
-
-### Free Tier vs. Paid Tier Notes
-- **Free Tier (default, $0):** Runs `understand`, `buyer-questions`, `scoreboard`, `freeze-tests`, `grade`, `url_context` Baseline/After evaluations, and local playbook `git diff` patching using `gemini-4-hydrogen` (with automatic `gemini-3.5-flash-lite` fallback on transient spikes).
-- **Paid Tier 1 (optional opt-in):** Set `ENABLE_SEARCH_GROUNDING=true` to enable live Google Search Grounding (`google_search` tool, 5,000 free queries/month on Tier 1) and `ENABLE_MANAGED_AGENT=true` to run patching inside Google's `antigravity-preview-09-2026` remote Linux sandbox.
-- **Local Preview URLs (`url_context`):** Gemini `url_context` blocks `localhost` and tunneling services (`ngrok`, `pinggy`). In local dev, set `PREVIEW_GCS_BUCKET` (with public `objectViewer` access) so preview snapshots sync to `https://storage.googleapis.com/<bucket>/runs/<id>/`. On Cloud Run, the server auto-detects its `https://*.run.app` origin and serves `/preview/<id>/*` directly with zero extra buckets.
-
-### Verification Commands
-```bash
-bun run typecheck
-bun run typecheck:app
-bun run test
-bun run build
-```
-
-## One-Command Cloud Run Deploy
-
-Deploy to Google Cloud Run with only your Gemini API key:
-
-```bash
-gcloud run deploy justbuildlah \
-  --source . \
-  --region asia-southeast1 \
-  --allow-unauthenticated \
-  --memory 1Gi \
-  --timeout 300 \
-  --set-env-vars GEMINI_API_KEY=YOUR_KEY_HERE
-```
-
-## How to Add a Playbook
-
-Create a new Markdown file under `playbooks/<slug>.md` with YAML frontmatter:
-
-```markdown
----
-name: custom-audit
-runner: interaction
-model: gemini-4-hydrogen
-thinking_level: low
-schema: understand
-output_artifact: understand.json
 ---
 
-Analyze the crawled website payload below and extract factual capabilities only.
+## Demo Video
 
-{{input_json}}
-```
+<!-- Upload your demo video here (drag-and-drop an .mp4/.mov into GitHub's README editor) -->
+> *Demo video coming right here.*
 
-For patch playbooks (`playbooks/patch-*.md`), the orchestrator automatically discovers every `patch-*.md` file in `playbooks/` and applies it during the patch stage.
+---
 
-## Methodology & Non-Claims
+## Top Capabilities
 
-1. **Held-out test lock:** 10 buyer questions and factual expected answers are SHA-256 sealed in `frozen-tests.json` before any patch is written, and `expectedAnswer` is stripped before the patch generator runs.
-2. **Identical yardstick:** Baseline and After evaluations use the exact same `discoverEvaluationUrls` rule (`<= 20` URLs from `/`, `/llms.txt`, `sitemap.xml`, and homepage links), the exact same `url_context` prompt, and the exact same blind `grade.md` rubric.
-3. **Human approval only:** Patches are never auto-published; review the unified diff and download `.diff` or `.zip` manually.
-4. **Honest claim:** A score jump (for example `2/10` to `9/10`) proves **the site became easier for AI answers to use and cite**. It does not claim search rankings, traffic, or revenue lift.
+- **Live 20-Query AI Citation Scoreboard (`UN` -> `SB`):** Crawls any public URL, extracts verified product facts, and streams 20 unbranded buyer discovery queries live over SSE to show where competitors get cited instead of you.
+- **Non-Circular Frozen Benchmark (`F10` -> `BL`):** Locks 10 buyer questions with a SHA-256 hash *before* any patch is written, hides expected answers from the patcher, and grades the current live site via Gemini `url_context` (`Side A`).
+- **Grounded Multi-File Git Patch (`PD`):** Authors 2 to 4 factual guide pages, injects `SoftwareApplication` + `FAQPage` JSON-LD into `index.html`, generates `llms.txt`, and updates `sitemap.xml` strictly from crawled site truth (zero invented claims).
+- **Live Rendered Preview & Side B Proof (`AP`):** Publishes the patched site to a public preview URL, renders it live inside the app, and re-runs the exact same 10 locked questions via Gemini `url_context` to prove citation lift (`Side B`).
+- **Smart Content-Hash Site Cache:** Checks a lightweight SHA-256 homepage fingerprint on repeat scans; if the site has not changed, replays the verified audit with smooth live animations in ~20 seconds while automatically running a fresh audit whenever the site updates.
+- **Human-in-the-Loop Control:** Zero auto-publishing. Inspect collapsible diffs, preview rendered pages, download `.diff` or `.zip` bundles, or schedule weekly re-checks.
+- **Markdown-Driven Extensibility:** Powered by 9 inspectable Markdown playbooks in `/playbooks/`.
+
+---
+
+## Pipeline Architecture
+
+![CitePatch Pipeline Architecture](docs/architecture.svg)
+
+Editable Excalidraw source: [`docs/architecture.excalidraw`](docs/architecture.excalidraw)
+
+---
+
+## Documentation & Guides
+
+- **[Setup, Environment, Tests, & Cloud Run Deploy (`docs/SETUP.md`)](docs/SETUP.md):** How to install with `bun`, configure `.env` (Free Tier `$0` supported), run tests, and deploy to Google Cloud Run.
+- **[Playbooks Guide (`playbooks/README.md`)](playbooks/README.md):** Overview of all 9 Markdown playbooks, YAML frontmatter, and strict JSON Schema validation.
+- **[Frontend Workspace (`app/README.md`)](app/README.md):** React + Tailwind v4 UI components, acronym stage pills (`UN`, `SB`, `F10`, `BL`, `PD`, `AP`), and live SSE activity monitor.
