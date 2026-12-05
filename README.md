@@ -22,10 +22,8 @@ Paste any website URL and CitePatch checks whether AI assistants mention your pr
 
 ![CitePatch pipeline diagram](docs/architecture.svg)
 
-Source diagram: [`docs/architecture.excalidraw`](docs/architecture.excalidraw)
-
 ## Docs
 
-- [Setup, environment variables, tests, and Cloud Run deployment](docs/SETUP.md)
-- [Playbooks: the 9 Markdown prompts that drive the agent](playbooks/README.md)
-- [Frontend app: React workspace and live progress stream](app/README.md)
+- **[Setup and Deployment](docs/SETUP.md):** Explores local installation with Bun, required environment variables, running the test suite, and deploying to Google Cloud Run.
+- **[Playbooks](playbooks/README.md):** Explores the 9 Markdown prompts that drive crawling, question generation, grading, and patch authoring, including how to edit or add new ones.
+- **[Frontend App](app/README.md):** Explores the React workspace, live progress stream, AI Discovery and Patch Proof panes, and frontend test commands.
