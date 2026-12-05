@@ -1,0 +1,23 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vite/
+
+# Runtime run artifacts (keep committed demo fallback under runs/demo-* explicit if desired)
+runs/*
+!runs/.gitkeep
+!runs/demo-*
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Impeccable local/transient artifacts
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+
+# OS
+.DS_Store
