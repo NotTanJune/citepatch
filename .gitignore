@@ -21,3 +21,6 @@ runs/*
 
 # OS
 .DS_Store
+
+# Local presenter notes
+DEMO_SCRIPT.md
