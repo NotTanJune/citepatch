@@ -65,7 +65,7 @@ export async function runPlaybook<T>(
     if (frontmatter.runner === 'interaction') {
       const generationConfig: any = {};
       if (frontmatter.thinking_level) {
-        generationConfig.thinking_config = { thinking_level: frontmatter.thinking_level };
+        generationConfig.thinking_level = frontmatter.thinking_level;
       }
 
       const createParams: any = {

@@ -226,7 +226,7 @@ export async function runStructuredQuery<T = unknown>(
 
   if (opts.thinkingLevel) {
     createParams.generation_config = {
-      thinking_config: { thinking_level: opts.thinkingLevel },
+      thinking_level: opts.thinkingLevel,
     };
   }
 
