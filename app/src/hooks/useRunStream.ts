@@ -10,11 +10,11 @@ export interface StageInfo {
 
 export const STAGES: StageInfo[] = [
   { id: 'understand', code: 'UN', line: 'DT', name: 'Understand', status: 'pending' },
-  { id: 'scoreboard', code: 'SB', line: 'NS', name: 'Scoreboard', status: 'pending' },
-  { id: 'freeze10', code: 'F10', line: 'CC', name: 'Freeze 10', status: 'pending' },
-  { id: 'baseline', code: 'BL', line: 'NS', name: 'Baseline', status: 'pending' },
+  { id: 'scoreboard', code: 'AD', line: 'NS', name: 'AI Discovery', status: 'pending' },
+  { id: 'freeze10', code: 'LT', line: 'CC', name: 'Lock Tests', status: 'pending' },
+  { id: 'baseline', code: 'BF', line: 'NS', name: 'Before', status: 'pending' },
   { id: 'patchDiff', code: 'PD', line: 'TE', name: 'Patch Diff', status: 'pending' },
-  { id: 'afterProof', code: 'AP', line: 'EW', name: 'After Proof', status: 'pending' },
+  { id: 'afterProof', code: 'AF', line: 'EW', name: 'After', status: 'pending' },
 ];
 
 export interface ActivityLogEntry {

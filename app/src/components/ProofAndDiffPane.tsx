@@ -199,8 +199,8 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
       {/* Pane Header Tabs */}
       <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
-          <CapPill line="CC" code="FP" label="Freeze 10 & Proof" />
-          <span className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">Before vs After</span>
+          <CapPill line="CC" code="PP" label="Patch Proof" />
+          <span className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">Reading your site directly</span>
         </div>
         <div className="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg">
           <button type="button" aria-pressed={activeTab === 'proof'} aria-label="Before / After Proof" onClick={() => setActiveTab('proof')} className={segmentBtn(activeTab === 'proof')}>
@@ -214,7 +214,7 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
       </div>
 
       {activeTab === 'proof' ? (
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden stable-scroll p-3 sm:p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <ScoreCard
               side="A"
@@ -233,16 +233,21 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
           {/* Frozen 10 table */}
           <div className="border border-[#DCE1E9] rounded-xl overflow-hidden">
             <div className="bg-[#F1F4F8] px-4 py-2.5 border-b border-[#DCE1E9] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <h3 className="text-xs font-bold text-[#181D24] min-w-0">
-                  {selectedSide === 'A' ? 'Before Patch' : 'After Patch'} · 10 Locked Questions
-                </h3>
-                {afterMetrics.done && improvedCount > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-[#007A38] border border-emerald-300">
-                    <Sparkles className="w-3 h-3" aria-hidden />
-                    +{improvedCount} Improved
-                  </span>
-                )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-bold text-[#181D24] min-w-0">
+                    {selectedSide === 'A' ? 'Before Patch' : 'After Patch'} · 10 Test Questions
+                  </h3>
+                  {afterMetrics.done && improvedCount > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-[#007A38] border border-emerald-300">
+                      <Sparkles className="w-3 h-3" aria-hidden />
+                      +{improvedCount} Improved
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[#64748B] mt-0.5">
+                  Same 10 questions locked before patching so Before and After are tested fairly.
+                </p>
               </div>
               <CapPill line="CC" code={testsFrozen.length > 0 ? 'LK' : 'PD'} label={testsFrozen.length > 0 ? 'LOCKED' : 'PENDING'} />
             </div>

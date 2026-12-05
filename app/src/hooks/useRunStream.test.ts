@@ -71,7 +71,7 @@ describe('runReducer', () => {
   });
 
   it('should use stage acronyms and record activityLog entries', () => {
-    expect(STAGES.map((s) => s.code)).toEqual(['UN', 'SB', 'F10', 'BL', 'PD', 'AP']);
+    expect(STAGES.map((s) => s.code)).toEqual(['UN', 'AD', 'LT', 'BF', 'PD', 'AF']);
     let state = runReducer(initialRunState, {
       type: 'START_RUN',
       runId: 'run-1',

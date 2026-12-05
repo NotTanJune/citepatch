@@ -49,9 +49,9 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
       {/* Pane Header */}
       <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2 min-w-0">
-          <CapPill line="NS" code="LS" label="Live Scoreboard" />
+          <CapPill line="NS" code="AD" label="AI Discovery" />
           <h2 id="scoreboard-title" className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">
-            Users search for
+            Without your URL
           </h2>
         </div>
         <div className="flex items-center gap-2" aria-live="polite">
@@ -81,7 +81,7 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
       )}
 
       {/* Rows */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden stable-scroll">
         {scoreboardRows.length === 0 ? (
           isRunning ? (
             <div className="p-5 space-y-4">

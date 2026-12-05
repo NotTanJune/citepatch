@@ -112,6 +112,10 @@
   animation: rowSlideIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.stable-scroll {
+  scrollbar-gutter: stable;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-row-in {
     animation: none;
