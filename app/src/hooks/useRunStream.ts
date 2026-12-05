@@ -178,6 +178,10 @@ export function runReducer(state: RunState, action: RunAction): RunState {
         ...state,
         status: 'error',
         error: action.error,
+        // A stage left spinning after a failure reads as still running.
+        stages: Object.fromEntries(
+          Object.entries(state.stages).map(([k, v]) => [k, v === 'active' ? 'error' : v])
+        ) as RunState['stages'],
       };
     case 'RESET':
       return initialRunState;

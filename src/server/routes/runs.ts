@@ -4,18 +4,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { normalizeAndValidateUrl } from "../../crawler/crawl.js";
 import { RunEventBus, RunManifest, RunEvent } from "../../pipeline/events.js";
-import { runScoreboardPipeline, normalizeDomain } from "../../pipeline/scoreboard.js";
+import { runFullPipeline } from "../../pipeline/orchestrator.js";
 
 export const runsRouter = new Hono();
 
 const RUNS_DIR = "runs";
 
-// Ensure runs dir exists
 if (!fs.existsSync(RUNS_DIR)) {
   fs.mkdirSync(RUNS_DIR, { recursive: true });
 }
 
-// GET /api/runs - list runs sorted newest first
 runsRouter.get("/", (c) => {
   try {
     if (!fs.existsSync(RUNS_DIR)) {
@@ -35,7 +33,6 @@ runsRouter.get("/", (c) => {
           } catch {}
         }
 
-        // Check for scoreboard or understand summaries
         const sbPath = path.join(RUNS_DIR, runId, "scoreboard.json");
         let scoreboardSummary: any = null;
         if (fs.existsSync(sbPath)) {
@@ -57,7 +54,6 @@ runsRouter.get("/", (c) => {
       }
     }
 
-    // Sort newest first by createdAt or runId
     runs.sort((a, b) => {
       const tA = new Date(a.createdAt || 0).getTime();
       const tB = new Date(b.createdAt || 0).getTime();
@@ -70,11 +66,10 @@ runsRouter.get("/", (c) => {
   }
 });
 
-// POST /api/runs - start a new run
 runsRouter.post("/", async (c) => {
   try {
     const body = await c.req.json().catch(() => ({}));
-    const { url, questionCount } = body;
+    const { url } = body;
 
     if (!url || typeof url !== "string") {
       return c.json({ error: "Missing or invalid 'url' parameter" }, 400);
@@ -90,7 +85,6 @@ runsRouter.post("/", async (c) => {
     const parsedUrl = new URL(validated.url);
     const domainSlug = validated.domain.replace(/[^a-zA-Z0-9.-]/g, "-");
     const now = new Date();
-    const timestamp = now.toISOString().replace(/[-:T]/g, "").slice(0, 14); // YYYYMMDD-HHmmss format approx or custom
     const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
     const timeStr = now.toTimeString().slice(0, 8).replace(/:/g, "");
     const randomHex = Math.random().toString(16).slice(2, 6);
@@ -99,7 +93,6 @@ runsRouter.post("/", async (c) => {
     const runDir = path.join(RUNS_DIR, runId);
     fs.mkdirSync(runDir, { recursive: true });
 
-    // BYO key overrides server env key in memory for this run ONLY; NEVER written to meta.json or events.jsonl!
     const byoKey = c.req.header("x-gemini-api-key") || undefined;
 
     const manifest: RunManifest = {
@@ -121,28 +114,21 @@ runsRouter.post("/", async (c) => {
       timestamp: now.toISOString(),
     });
 
-    // Fire async pipeline execution
     (async () => {
       try {
-        // Run scoreboard pipeline (which runs buyer-questions and scoreboard)
-        await runScoreboardPipeline({
+        await runFullPipeline({
           runId,
-          runsDir: RUNS_DIR,
-          targetDomain: parsedUrl.hostname,
-          concurrency: 4,
+          targetOrigin: parsedUrl.origin,
           apiKey: byoKey,
-        }, eventBus);
-
-        manifest.status = "completed";
-        fs.writeFileSync(path.join(runDir, "meta.json"), JSON.stringify(manifest, null, 2), "utf8");
-
-        eventBus.emitEvent({
-          type: "run.completed",
-          meta: manifest,
+          eventBus,
         });
       } catch (err: any) {
-        manifest.status = "error";
-        fs.writeFileSync(path.join(runDir, "meta.json"), JSON.stringify(manifest, null, 2), "utf8");
+        try {
+          if (fs.existsSync(runDir)) {
+            manifest.status = "error";
+            fs.writeFileSync(path.join(runDir, "meta.json"), JSON.stringify(manifest, null, 2), "utf8");
+          }
+        } catch {}
 
         eventBus.emitEvent({
           type: "run.error",
@@ -158,7 +144,6 @@ runsRouter.post("/", async (c) => {
   }
 });
 
-// GET /api/runs/:id - returns aggregated run snapshot
 runsRouter.get("/:id", (c) => {
   const runId = c.req.param("id");
   const runDir = path.join(RUNS_DIR, runId);
@@ -192,7 +177,6 @@ runsRouter.get("/:id", (c) => {
   return c.json(snapshot);
 });
 
-// GET /api/runs/:id/events - SSE endpoint
 runsRouter.get("/:id/events", async (c) => {
   const runId = c.req.param("id");
   const runDir = path.join(RUNS_DIR, runId);
@@ -205,7 +189,6 @@ runsRouter.get("/:id/events", async (c) => {
   const eventsFilePath = eventBus.getEventsFilePath();
 
   return streamSSE(c, async (stream) => {
-    // 1. Replay existing events.jsonl lines in order
     if (fs.existsSync(eventsFilePath)) {
       try {
         const lines = fs.readFileSync(eventsFilePath, "utf8").split("\n");
@@ -217,7 +200,6 @@ runsRouter.get("/:id/events", async (c) => {
       } catch {}
     }
 
-    // Check if run is already completed or error in meta.json
     let isFinished = false;
     const metaPath = path.join(runDir, "meta.json");
     if (fs.existsSync(metaPath)) {
@@ -233,7 +215,6 @@ runsRouter.get("/:id/events", async (c) => {
       return;
     }
 
-    // 2. Stream live events & heartbeat
     const onEvent = async (event: RunEvent) => {
       try {
         await stream.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -253,7 +234,6 @@ runsRouter.get("/:id/events", async (c) => {
       }
     }, 15000);
 
-    // Keep stream open until closed or completed
     await new Promise<void>((resolve) => {
       const checkInterval = setInterval(() => {
         if (fs.existsSync(metaPath)) {

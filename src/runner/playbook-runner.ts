@@ -3,7 +3,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { z } from 'zod';
-import { createGeminiClient } from '../lib/gemini.js';
+import { createGeminiClient, withGeminiRetry } from '../lib/gemini.js';
 import { getPlaybookSchema } from './schemas.js';
 
 export const PlaybookFrontmatterSchema = z.object({
@@ -89,7 +89,14 @@ export async function runPlaybook<T>(
         createParams.tools = frontmatter.tools.map((t) => ({ type: t }));
       }
 
-      rawResponse = await (client.v1.interactions.create as any)(createParams);
+      rawResponse = await withGeminiRetry(
+        (selectedModel) =>
+          (client.v1.interactions.create as any)({
+            ...createParams,
+            model: selectedModel,
+          }),
+        frontmatter.model
+      );
       outputText = extractOutputText(rawResponse);
 
       if (frontmatter.schema) {
@@ -148,8 +155,9 @@ export async function runPlaybook<T>(
     };
 
     const timestampSlug = Date.now();
+    const safeSlug = frontmatter.name.replace(/[^a-zA-Z0-9_-]/g, '-');
     await fs.writeFile(
-      path.join(logsDir, `${slug}-${timestampSlug}.json`),
+      path.join(logsDir, `${safeSlug}-${timestampSlug}.json`),
       JSON.stringify(logData, null, 2),
       'utf-8'
     );
@@ -174,8 +182,9 @@ export async function runPlaybook<T>(
       durationMs,
       prompt: interpolatedInput,
     };
+    const safeSlug = frontmatter.name.replace(/[^a-zA-Z0-9_-]/g, '-');
     await fs.writeFile(
-      path.join(logsDir, `${slug}-error-${Date.now()}.json`),
+      path.join(logsDir, `${safeSlug}-error-${Date.now()}.json`),
       JSON.stringify(logData, null, 2),
       'utf-8'
     );

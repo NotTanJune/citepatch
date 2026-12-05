@@ -58,7 +58,9 @@ function parseUnifiedDiff(diffText: string): Array<{ path: string; status: 'adde
 export function App() {
   const [state, dispatch] = useReducer(runReducer, initialRunState);
   const [apiKey, setApiKey] = React.useState<string>(() => sessionStorage.getItem('gemini_api_key') || '');
+  const [starting, setStarting] = React.useState(false);
   const eventSourceRef = useRef<EventSource | null>(null);
+  const streamDoneRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -75,8 +77,9 @@ export function App() {
   }, [apiKey]);
 
   const handleStartRun = async () => {
-    if (!state.url.trim()) return;
+    if (!state.url.trim() || starting) return;
 
+    setStarting(true);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (apiKey) {
@@ -98,6 +101,7 @@ export function App() {
       dispatch({ type: 'START_RUN', runId, url: state.url });
 
       eventSourceRef.current?.close();
+      streamDoneRef.current = false;
       const eventSource = new EventSource(`/api/runs/${runId}/events`);
       eventSourceRef.current = eventSource;
 
@@ -190,10 +194,12 @@ export function App() {
               break;
             }
             case 'run.completed':
+              streamDoneRef.current = true;
               dispatch({ type: 'RUN_COMPLETED' });
               eventSource.close();
               break;
             case 'run.error':
+              streamDoneRef.current = true;
               dispatch({ type: 'RUN_ERROR', error: payload.error || 'Unknown run error' });
               eventSource.close();
               break;
@@ -203,9 +209,18 @@ export function App() {
 
       eventSource.onerror = () => {
         eventSource.close();
+        if (!streamDoneRef.current) {
+          streamDoneRef.current = true;
+          dispatch({
+            type: 'RUN_ERROR',
+            error: 'Lost connection to the run stream. Press Operate to start the run again.',
+          });
+        }
       };
     } catch (err: any) {
       dispatch({ type: 'RUN_ERROR', error: err.message });
+    } finally {
+      setStarting(false);
     }
   };
 
@@ -215,7 +230,7 @@ export function App() {
         url={state.url}
         onUrlChange={(url) => dispatch({ type: 'SET_URL', url })}
         onStartRun={handleStartRun}
-        isRunning={state.status === 'running'}
+        isRunning={starting || state.status === 'running'}
         runId={state.runId}
         apiKey={apiKey}
         onApiKeyChange={setApiKey}
@@ -229,13 +244,13 @@ export function App() {
 
       {state.error && (
         <div className="max-w-7xl w-full mx-auto px-4 md:px-6 pt-4">
-          <div className="bg-red-50 border border-red-200 text-[#D42E12] rounded-lg px-4 py-2.5 text-xs font-medium">
+          <div role="alert" className="bg-red-50 border border-red-200 text-[#B5260E] rounded-lg px-4 py-2.5 text-xs font-medium break-words">
             Run error: {state.error}
           </div>
         </div>
       )}
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch" data-region="interchange-workspace">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 pb-[max(1rem,env(safe-area-inset-bottom))] grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6 items-stretch" data-region="interchange-workspace">
         <ScoreboardPane
           understandData={state.understandData}
           scoreboardRows={state.scoreboardRows}

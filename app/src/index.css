@@ -23,14 +23,48 @@
     --mrt-te-brown: #9D5B25;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     font-family: 'Public Sans', system-ui, -apple-system, sans-serif;
     caret-color: var(--mrt-dt-blue);
+    -webkit-tap-highlight-color: transparent;
   }
 
   input, button, select, textarea {
     font-family: inherit;
   }
+
+  button, a, [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* iOS Safari zooms the page when a focused field is under 16px. */
+  @media (pointer: coarse) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Horizontal stage strip: snap stops on touch, thin scrollbar on dark ground. */
+.stage-scroller {
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+  -webkit-overflow-scrolling: touch;
+}
+.stage-scroller > * > * {
+  scroll-snap-align: center;
+}
+.stage-scroller::-webkit-scrollbar-track {
+  background: transparent;
+}
+.stage-scroller::-webkit-scrollbar-thumb {
+  background: #334155;
 }
 
 .tabular-nums {

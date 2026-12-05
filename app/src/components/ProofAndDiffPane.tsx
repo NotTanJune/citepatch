@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { CapPill } from './CapPill';
-import { ShieldCheck, FileCode, Eye, ChevronDown, ChevronUp, Check, X } from 'lucide-react';
+import { FileCode, ChevronDown, Check, X, Lock } from 'lucide-react';
 
 interface ProofAndDiffPaneProps {
   runId: string | null;
@@ -9,6 +9,74 @@ interface ProofAndDiffPaneProps {
   testsFrozen: Array<{ question: string; expectedAnswer: string; baselineReason?: string; afterReason?: string; passed: boolean }>;
   patchFiles: Array<{ path: string; status: 'added' | 'modified'; diff: string }>;
 }
+
+const segmentBtn = (active: boolean) =>
+  `min-h-10 sm:min-h-0 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+    active ? 'bg-white text-[#181D24] shadow-xs' : 'text-[#4A5568] hover:text-[#181D24]'
+  }`;
+
+function diffLineClass(line: string): string {
+  if (line.startsWith('+++') || line.startsWith('---')) return 'text-zinc-400';
+  if (line.startsWith('+')) return 'bg-[#009645]/20 text-[#8BE3B0]';
+  if (line.startsWith('-')) return 'bg-[#D42E12]/20 text-[#FFB4A6]';
+  if (line.startsWith('@@')) return 'text-[#7FB2EE]';
+  if (line.startsWith('diff --git') || line.startsWith('index ') || line.startsWith('new file mode')) return 'text-zinc-500';
+  return 'text-zinc-200';
+}
+
+const DiffBlock: React.FC<{ diff: string }> = ({ diff }) => (
+  <div className="bg-[#1E232B] rounded border border-[#2A313C] overflow-x-auto">
+    <pre className="text-[11px] leading-relaxed py-2 min-w-max">
+      {diff.split('\n').map((line, i) => (
+        <span key={i} className={`block px-3 whitespace-pre ${diffLineClass(line)}`}>
+          {line || ' '}
+        </span>
+      ))}
+    </pre>
+  </div>
+);
+
+const ScoreCard: React.FC<{
+  side: 'A' | 'B';
+  metrics: { score: number; total: number };
+}> = ({ side, metrics }) => {
+  const isA = side === 'A';
+  const graded = metrics.total > 0;
+  const total = metrics.total || 10;
+  return (
+    <div
+      className={`rounded-xl p-3 sm:p-4 flex flex-col justify-between border ${
+        isA ? 'bg-[#F7F8FA] border-[#DCE1E9]' : 'bg-emerald-50/50 border-emerald-200'
+      }`}
+    >
+      <div>
+        <div className="flex flex-col items-start gap-1.5 min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between mb-2">
+          <h3 className={`text-[11px] sm:text-xs font-bold uppercase tracking-wider ${isA ? 'text-[#4A5568]' : 'text-emerald-800'}`}>
+            Side {side}
+          </h3>
+          {isA ? (
+            <CapPill line="NS" code="NS4" label="Baseline" />
+          ) : (
+            <CapPill line="EW" code="EW6" label="Patched" />
+          )}
+        </div>
+        <div
+          className={`text-[34px] sm:text-[42px] font-bold font-mono-chivo tabular-nums leading-none ${
+            graded ? (isA ? 'text-[#D42E12]' : 'text-[#009645]') : 'text-[#94A3B8]'
+          }`}
+          aria-label={graded ? `${metrics.score} of ${total} passed` : 'Not graded yet'}
+        >
+          {graded ? metrics.score : '–'}
+          <span className="text-lg sm:text-xl text-[#94A3B8]">/{total}</span>
+        </div>
+      </div>
+      <p className={`mt-3 text-xs ${isA ? 'text-[#4A5568]' : 'text-emerald-900'}`}>
+        {isA ? 'Current site via URL Context' : 'Patched preview via URL Context'}
+        {!graded && <span className="block mt-0.5 opacity-80">Not graded yet</span>}
+      </p>
+    </div>
+  );
+};
 
 export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
   runId,
@@ -22,180 +90,147 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
   const [expandedTest, setExpandedTest] = useState<number | null>(null);
 
   return (
-    <div className="bg-[#FFFFFF] border border-[#DCE1E9] rounded-xl shadow-xs overflow-hidden flex flex-col h-full">
+    <section
+      aria-label="Proof and patch"
+      className="bg-[#FFFFFF] border border-[#DCE1E9] rounded-xl shadow-xs overflow-hidden flex flex-col h-full min-w-0"
+    >
       {/* Pane Header Tabs */}
-      <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-2 flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex items-center gap-2 min-w-0">
           <CapPill line="CC" code="CC3" label="Freeze 10 & Proof" />
-          <span className="text-xs font-semibold text-[#4A5568]">Side-A vs Side-B</span>
+          <span className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">Side A vs Side B</span>
         </div>
-        <div className="flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg">
-          <button
-            onClick={() => setActiveTab('proof')}
-            className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-              activeTab === 'proof' ? 'bg-white text-[#181D24] shadow-xs' : 'text-[#4A5568] hover:text-[#181D24]'
-            }`}
-          >
-            Monumental Proof
+        <div className="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg">
+          <button type="button" aria-pressed={activeTab === 'proof'} onClick={() => setActiveTab('proof')} className={segmentBtn(activeTab === 'proof')}>
+            Before / After Proof
           </button>
-          <button
-            onClick={() => setActiveTab('diff')}
-            className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-              activeTab === 'diff' ? 'bg-white text-[#181D24] shadow-xs' : 'text-[#4A5568] hover:text-[#181D24]'
-            }`}
-          >
+          <button type="button" aria-pressed={activeTab === 'diff'} onClick={() => setActiveTab('diff')} className={segmentBtn(activeTab === 'diff')}>
             Git Diff & Preview
           </button>
         </div>
       </div>
 
       {activeTab === 'proof' ? (
-        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-          {/* Monumental Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Side A */}
-            <div className="bg-[#F7F8FA] border border-[#DCE1E9] rounded-xl p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-[#4A5568] uppercase tracking-wider">Side-A (Baseline)</span>
-                  <CapPill line="NS" code="NS4" label="Uncited" />
-                </div>
-                <div className="text-[42px] font-bold font-mono-chivo text-[#D42E12] tabular-nums leading-none">
-                  {baselineMetrics.score}<span className="text-xl text-zinc-400">/{baselineMetrics.total}</span>
-                </div>
-              </div>
-              <p className="mt-3 text-xs text-[#4A5568]">
-                Hard for AI models to parse structured feature citations and semantic pricing tables.
-              </p>
-            </div>
-
-            {/* Side B */}
-            <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Side-B (Patched)</span>
-                  <CapPill line="EW" code="EW6" label="Fully Cited" />
-                </div>
-                <div className="text-[42px] font-bold font-mono-chivo text-[#009645] tabular-nums leading-none">
-                  {afterMetrics.score}<span className="text-xl text-zinc-400">/{afterMetrics.total}</span>
-                </div>
-              </div>
-              <p className="mt-3 text-xs text-emerald-900">
-                Easier for AI answers to use & cite clean semantic markup and structured metadata.
-              </p>
-            </div>
+        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <ScoreCard side="A" metrics={baselineMetrics} />
+            <ScoreCard side="B" metrics={afterMetrics} />
           </div>
 
-          {/* Frozen 10 Interchange Table */}
+          {/* Frozen 10 table */}
           <div className="border border-[#DCE1E9] rounded-xl overflow-hidden">
-            <div className="bg-[#F1F4F8] px-4 py-2.5 border-b border-[#DCE1E9] flex items-center justify-between">
-              <span className="text-xs font-bold text-[#181D24]">Circle-Amber CC Interchange Frozen 10</span>
-              <CapPill line="CC" code="CC" label="LOCKED" />
+            <div className="bg-[#F1F4F8] px-4 py-2.5 border-b border-[#DCE1E9] flex items-center justify-between gap-3">
+              <h3 className="text-xs font-bold text-[#181D24] min-w-0">
+                Interchange Proof · 10 questions frozen before the patch
+              </h3>
+              <CapPill line="CC" code="CC" label={testsFrozen.length > 0 ? 'LOCKED' : 'PENDING'} />
             </div>
-            <div className="divide-y divide-[#DCE1E9]">
-              {testsFrozen.length === 0 ? (
-                <div className="p-6 text-center text-zinc-400 text-xs">
-                  Frozen 10 benchmark tests will appear after test freezing stage completes.
-                </div>
-              ) : (
-                testsFrozen.map((test, idx) => {
+            {testsFrozen.length === 0 ? (
+              <div className="px-6 py-8 text-center text-[#4A5568] text-xs leading-relaxed">
+                The 10 test questions lock here before any patch is written.
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#DCE1E9]">
+                {testsFrozen.map((test, idx) => {
                   const isExpanded = expandedTest === idx;
+                  const graded = test.afterReason !== undefined;
+                  const panelId = `frozen-test-${idx}`;
                   return (
-                    <div key={idx} className="hover:bg-[#F7F8FA] animate-row-in">
-                      <div
+                    <li key={idx} className="animate-row-in">
+                      <button
+                        type="button"
                         onClick={() => setExpandedTest(isExpanded ? null : idx)}
-                        className="px-4 py-2.5 flex items-center justify-between cursor-pointer gap-3 text-xs"
+                        aria-expanded={isExpanded}
+                        aria-controls={panelId}
+                        className="w-full text-left px-4 py-2.5 flex items-start sm:items-center gap-2.5 cursor-pointer text-xs hover:bg-[#F7F8FA] transition-colors"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          {test.passed ? (
-                            <Check className="w-4 h-4 text-[#009645] shrink-0" />
-                          ) : (
-                            <X className="w-4 h-4 text-[#D42E12] shrink-0" />
+                        {!graded ? (
+                          <Lock className="w-4 h-4 text-[#C87C06] shrink-0 mt-0.5 sm:mt-0" aria-label="Locked, not graded yet" />
+                        ) : test.passed ? (
+                          <Check className="w-4 h-4 text-[#009645] shrink-0 mt-0.5 sm:mt-0" aria-label="Passed" />
+                        ) : (
+                          <X className="w-4 h-4 text-[#D42E12] shrink-0 mt-0.5 sm:mt-0" aria-label="Failed" />
+                        )}
+                        <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                          <span className="font-medium text-[13px] sm:text-xs text-[#181D24] line-clamp-2 sm:line-clamp-1 sm:flex-1 min-w-0">
+                            {test.question}
+                          </span>
+                          {test.expectedAnswer && (
+                            <span className="font-mono-chivo text-[11px] text-[#4A5568] line-clamp-1 sm:max-w-[40%] sm:shrink-0">
+                              {test.expectedAnswer}
+                            </span>
                           )}
-                          <span className="font-medium text-[#181D24] truncate">{test.question}</span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-mono-chivo text-[11px] text-[#4A5568]">{test.expectedAnswer}</span>
-                          {isExpanded ? <ChevronUp className="w-4 h-4 text-zinc-400" /> : <ChevronDown className="w-4 h-4 text-zinc-400" />}
-                        </div>
-                      </div>
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#64748B] shrink-0 mt-0.5 sm:mt-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                          aria-hidden
+                        />
+                      </button>
                       {isExpanded && (
-                        <div className="px-4 py-2 bg-[#F7F8FA] border-t border-[#DCE1E9] text-[11px] space-y-1.5 font-mono-chivo">
-                          <div><span className="text-red-600 font-semibold">Baseline Grader:</span> {test.baselineReason || 'Failed to find citation.'}</div>
-                          <div><span className="text-emerald-600 font-semibold">After Grader:</span> {test.afterReason || 'Successfully cited structured data.'}</div>
+                        <div id={panelId} className="px-4 py-2.5 bg-[#F7F8FA] border-t border-[#DCE1E9] text-[11px] leading-relaxed space-y-1.5 font-mono-chivo break-words">
+                          {test.expectedAnswer && (
+                            <div><span className="text-[#4A5568] font-semibold">Expected:</span> {test.expectedAnswer}</div>
+                          )}
+                          <div><span className="text-[#B5260E] font-semibold">Baseline grader:</span> {test.baselineReason || 'Not graded yet.'}</div>
+                          <div><span className="text-[#007A38] font-semibold">After grader:</span> {test.afterReason || 'Not graded yet.'}</div>
                         </div>
                       )}
-                    </div>
+                    </li>
                   );
-                })
-              )}
-            </div>
+                })}
+              </ul>
+            )}
           </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col h-full overflow-hidden">
+        <div className="flex-1 flex flex-col min-h-0">
           {/* Diff Toolbar */}
-          <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-2 flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#4A5568]">Multi-file Git Diff</span>
-            <div className="flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg text-xs">
-              <button
-                onClick={() => setViewMode('raw')}
-                className={`px-2.5 py-0.5 rounded font-medium transition-all ${
-                  viewMode === 'raw' ? 'bg-white text-[#181D24] shadow-xs' : 'text-[#4A5568]'
-                }`}
-              >
+          <div className="bg-[#F1F4F8] border-b border-[#DCE1E9] px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#4A5568]">
+              {patchFiles.length > 0 ? `${patchFiles.length} file${patchFiles.length === 1 ? '' : 's'} changed` : 'Multi-file Git Diff'}
+            </span>
+            <div className="flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg">
+              <button type="button" aria-pressed={viewMode === 'raw'} onClick={() => setViewMode('raw')} className={segmentBtn(viewMode === 'raw')}>
                 Raw Diff
               </button>
               {runId && (
-                <button
-                  onClick={() => setViewMode('preview')}
-                  className={`px-2.5 py-0.5 rounded font-medium transition-all ${
-                    viewMode === 'preview' ? 'bg-white text-[#181D24] shadow-xs' : 'text-[#4A5568]'
-                  }`}
-                >
+                <button type="button" aria-pressed={viewMode === 'preview'} onClick={() => setViewMode('preview')} className={segmentBtn(viewMode === 'preview')}>
                   Rendered Preview
                 </button>
               )}
             </div>
           </div>
 
-          {viewMode === 'raw' ? (
-            <div className="flex-1 overflow-y-auto p-4 bg-[#181D24] text-zinc-100 font-mono-chivo text-xs">
+          {viewMode === 'raw' || !runId ? (
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[#181D24] text-zinc-100 font-mono-chivo text-xs min-h-[320px]">
               {patchFiles.length === 0 ? (
-                <div className="text-zinc-500 text-center py-12">
+                <div className="text-zinc-400 text-center py-12">
                   No patch files generated yet for this run.
                 </div>
               ) : (
                 patchFiles.map((file, idx) => (
-                  <div key={idx} className="mb-4 animate-row-in">
-                    <div className="text-amber-400 font-bold mb-1 flex items-center gap-2">
-                      <FileCode className="w-4 h-4" />
-                      <span>{file.path}</span>
+                  <div key={idx} className="mb-4 last:mb-0 animate-row-in">
+                    <div className="text-amber-400 font-bold mb-1.5 flex items-center gap-2 min-w-0">
+                      <FileCode className="w-4 h-4 shrink-0" aria-hidden />
+                      <span className="truncate">{file.path}</span>
+                      <span className="ml-auto shrink-0 text-[10px] uppercase tracking-wider text-zinc-400">{file.status}</span>
                     </div>
-                    <pre className="bg-[#1E232B] p-3 rounded border border-[#2A313C] overflow-x-auto text-[11px] leading-relaxed">
-                      {file.diff}
-                    </pre>
+                    <DiffBlock diff={file.diff} />
                   </div>
                 ))
               )}
             </div>
           ) : (
-            <div className="flex-1 bg-white">
-              {runId ? (
-                <iframe
-                  src={`/preview/${runId}/`}
-                  className="w-full h-full border-0"
-                  title="Rendered Patched Preview"
-                />
-              ) : (
-                <div className="flex items-center justify-center h-full text-zinc-400 text-xs">
-                  No active run preview available.
-                </div>
-              )}
+            <div className="relative flex-1 bg-white min-h-[60vh] lg:min-h-[560px]">
+              <iframe
+                src={`/preview/${runId}/`}
+                className="absolute inset-0 w-full h-full border-0"
+                title="Rendered patched preview"
+              />
             </div>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 };

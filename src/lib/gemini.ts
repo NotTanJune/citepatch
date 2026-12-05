@@ -185,12 +185,16 @@ export async function runUrlContextQuery(
   const urlListString = urls.map((u) => `- ${u}`).join('\n');
   const input = `${prompt}\n\nTarget URLs to fetch:\n${urlListString}`;
 
-  const response = await client.v1.interactions.create({
-    model: 'gemini-4-hydrogen',
-    input,
-    tools: [{ type: 'url_context' }],
-    store: false,
-  });
+  const response = await withGeminiRetry(
+    (model) =>
+      client.v1.interactions.create({
+        model,
+        input,
+        tools: [{ type: 'url_context' }],
+        store: false,
+      }),
+    'gemini-4-hydrogen'
+  );
 
   const outputText = extractOutputText(response);
   const { citations, urlRetrievals } = extractCitations(response);
@@ -230,10 +234,43 @@ export async function runStructuredQuery<T = unknown>(
     };
   }
 
-  const response = await (client.v1.interactions.create as any)(createParams);
+  const response = await withGeminiRetry(
+    (selectedModel) =>
+      (client.v1.interactions.create as any)({
+        ...createParams,
+        model: selectedModel,
+      }),
+    model
+  );
   const rawText = extractOutputText(response);
   const data = JSON.parse(rawText) as T;
   return { data, rawText, raw: response };
+}
+
+export async function withGeminiRetry<T>(
+  fn: (model: string) => Promise<T>,
+  primaryModel = 'gemini-4-hydrogen'
+): Promise<T> {
+  const modelsToTry =
+    primaryModel === 'gemini-4-hydrogen'
+      ? ['gemini-4-hydrogen', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']
+      : [primaryModel, primaryModel];
+
+  let lastErr: any;
+  for (let i = 0; i < modelsToTry.length; i++) {
+    try {
+      return await fn(modelsToTry[i]);
+    } catch (err: any) {
+      lastErr = err;
+      const status = err?.status || err?.statusCode;
+      const isTransient = status === 503 || status === 500 || status === 429 || err?.message?.includes('503');
+      if (!isTransient || i === modelsToTry.length - 1) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+  throw lastErr;
 }
 
 export class ManagedAgentSession {
