@@ -59,7 +59,7 @@ export async function crawlSite(
   await fs.mkdir(siteBeforeDir, { recursive: true });
 
   const headers = {
-    'User-Agent': 'JustBuildLahVisibilityBot/1.0 (+https://everyround.live)',
+    'User-Agent': 'JustBuildLahVisibilityBot/1.0',
     Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
   };
 

@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import matter from 'gray-matter';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ export function loadPlaybook(playbookPathOrSlug: string) {
   if (!filePath.endsWith('.md')) {
     filePath = path.join(process.cwd(), 'playbooks', `${playbookPathOrSlug}.md`);
   }
-  const rawContent = require('node:fs').readFileSync(filePath, 'utf-8');
+  const rawContent = fsSync.readFileSync(filePath, 'utf-8');
   const parsed = matter(rawContent);
   const frontmatter = PlaybookFrontmatterSchema.parse(parsed.data);
   return {
@@ -66,22 +67,23 @@ export async function runPlaybook<T>(
       if (frontmatter.thinking_level) {
         generationConfig.thinking_config = { thinking_level: frontmatter.thinking_level };
       }
-      if (frontmatter.schema) {
-        const schemaDef = getPlaybookSchema(frontmatter.schema);
-        if (schemaDef) {
-          generationConfig.response_format = {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: schemaDef.jsonSchema,
-          };
-        }
-      }
 
       const createParams: any = {
         model: frontmatter.model,
         input: interpolatedInput,
         generation_config: Object.keys(generationConfig).length > 0 ? generationConfig : undefined,
       };
+
+      if (frontmatter.schema) {
+        const schemaDef = getPlaybookSchema(frontmatter.schema);
+        if (schemaDef) {
+          createParams.response_format = {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: schemaDef.jsonSchema,
+          };
+        }
+      }
 
       if (frontmatter.tools && frontmatter.tools.length > 0) {
         createParams.tools = frontmatter.tools.map((t) => ({ type: t }));
