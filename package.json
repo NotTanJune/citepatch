@@ -1,0 +1,31 @@
+{
+  "name": "justbuildlah",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "spike": "tsx scripts/spike-gemini.ts",
+    "dev:server": "tsx watch src/server/index.ts",
+    "start": "node dist/server/index.js"
+  },
+  "dependencies": {
+    "@google-cloud/storage": "^7.14.0",
+    "@google/genai": "^3.2.0",
+    "@hono/node-server": "^1.13.8",
+    "archiver": "^7.0.1",
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "gray-matter": "^4.0.3",
+    "hono": "^4.7.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/archiver": "^6.0.2",
+    "@types/node": "^22.10.1",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

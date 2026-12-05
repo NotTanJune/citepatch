@@ -1,0 +1,258 @@
+import { GoogleGenAI } from '@google/genai';
+
+export class MissingApiKeyError extends Error {
+  constructor(message = 'Missing Gemini API key. Set GEMINI_API_KEY environment variable.') {
+    super(message);
+    this.name = 'MissingApiKeyError';
+  }
+}
+
+export class InvalidPreviewUrlError extends Error {
+  constructor(url: string, reason: string) {
+    super(`Invalid preview URL "${url}": ${reason}. url_context does not support localhost or tunneling services.`);
+    this.name = 'InvalidPreviewUrlError';
+  }
+}
+
+export interface GeminiClientOptions {
+  apiKey?: string;
+}
+
+export function createGeminiClient(options?: GeminiClientOptions) {
+  const apiKey = options?.apiKey || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new MissingApiKeyError();
+  }
+
+  const v1 = new GoogleGenAI({ apiKey });
+  const v1beta = new GoogleGenAI({
+    apiKey,
+    httpOptions: { apiVersion: 'v1beta' },
+  });
+
+  return { v1, v1beta, apiKey };
+}
+
+export interface CitationInfo {
+  url: string;
+  title: string;
+  domain: string;
+  startIndex?: number;
+  endIndex?: number;
+}
+
+export interface UrlRetrievalStatus {
+  url: string;
+  status: string;
+}
+
+export function extractCitations(interaction: any): {
+  citations: CitationInfo[];
+  urlRetrievals: UrlRetrievalStatus[];
+} {
+  const citationsMap = new Map<string, CitationInfo>();
+  const urlRetrievals: UrlRetrievalStatus[] = [];
+
+  const steps = interaction?.steps || interaction?.candidates?.[0]?.steps || [];
+
+  for (const step of steps) {
+    if (step.url_context_result || step.type === 'url_context_result') {
+      const res = step.url_context_result || step;
+      if (res.url && res.status) {
+        urlRetrievals.push({ url: res.url, status: res.status });
+      }
+    }
+
+    if (step.type === 'model_output' || step.content?.parts || step.parts) {
+      const parts = step.content?.parts || step.parts || [];
+      for (const part of parts) {
+        if (part.annotations) {
+          for (const ann of part.annotations) {
+            const cite = ann.urlCitation || ann;
+            const url = cite.url;
+            if (url && !citationsMap.has(url)) {
+              let domain = '';
+              try {
+                const parsed = new URL(url);
+                domain = parsed.hostname.replace(/^www\./, '');
+              } catch {
+                domain = url;
+              }
+              citationsMap.set(url, {
+                url,
+                title: cite.title || domain,
+                domain,
+                startIndex: cite.startIndex,
+                endIndex: cite.endIndex,
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    citations: Array.from(citationsMap.values()),
+    urlRetrievals,
+  };
+}
+
+export async function runSearchGroundedQuery(
+  client: ReturnType<typeof createGeminiClient>,
+  question: string,
+  opts?: { model?: string }
+) {
+  const model = opts?.model ?? 'gemini-4-hydrogen';
+  try {
+    const response = await client.v1.interactions.create({
+      model,
+      input: question,
+      tools: [{ type: 'google_search' }],
+      store: false,
+    });
+
+    const outputText = extractOutputText(response);
+    const { citations, urlRetrievals } = extractCitations(response);
+
+    return {
+      outputText,
+      citations,
+      urlRetrievals,
+      usedFallbackModel: false,
+      modelUsed: model,
+      raw: response,
+    };
+  } catch (err: any) {
+    const isForbidden =
+      err?.status === 403 ||
+      err?.statusCode === 403 ||
+      err?.message?.includes('403') ||
+      err?.message?.includes('PERMISSION_DENIED') ||
+      err?.message?.includes('Google Search');
+
+    if (model === 'gemini-4-hydrogen' && isForbidden) {
+      const fallbackModel = 'gemini-3.5-flash-lite';
+      const response = await client.v1.interactions.create({
+        model: fallbackModel,
+        input: question,
+        tools: [{ type: 'google_search' }],
+        store: false,
+      });
+
+      const outputText = extractOutputText(response);
+      const { citations, urlRetrievals } = extractCitations(response);
+
+      return {
+        outputText,
+        citations,
+        urlRetrievals,
+        usedFallbackModel: true,
+        modelUsed: fallbackModel,
+        raw: response,
+      };
+    }
+    throw err;
+  }
+}
+
+export async function runUrlContextQuery(
+  client: ReturnType<typeof createGeminiClient>,
+  prompt: string,
+  urls: string[]
+) {
+  if (urls.length > 20) {
+    throw new Error(`Too many URLs (${urls.length}). Maximum allowed for url_context is 20.`);
+  }
+
+  for (const url of urls) {
+    if (
+      url.includes('localhost') ||
+      url.includes('127.0.0.1') ||
+      url.includes('.ngrok') ||
+      url.includes('.pinggy')
+    ) {
+      throw new InvalidPreviewUrlError(url, 'Blocked tunneling or local address');
+    }
+  }
+
+  const urlListString = urls.map((u) => `- ${u}`).join('\n');
+  const input = `${prompt}\n\nTarget URLs to fetch:\n${urlListString}`;
+
+  const response = await client.v1.interactions.create({
+    model: 'gemini-4-hydrogen',
+    input,
+    tools: [{ type: 'url_context' }],
+    store: false,
+  });
+
+  const outputText = extractOutputText(response);
+  const { citations, urlRetrievals } = extractCitations(response);
+
+  return {
+    outputText,
+    citations,
+    urlRetrievals,
+    raw: response,
+  };
+}
+
+export class ManagedAgentSession {
+  constructor(private client: ReturnType<typeof createGeminiClient>) {}
+
+  async runInteraction(options: {
+    prompt: string;
+    sources?: Array<{ type: 'inline'; target: string; content: string }>;
+    maxTotalTokens?: number;
+  }) {
+    const environment = options.sources
+      ? { type: 'remote' as const, sources: options.sources }
+      : undefined;
+
+    const agentConfig = {
+      type: 'antigravity' as const,
+      model: 'gemini-4-hydrogen',
+      max_total_tokens: options.maxTotalTokens ?? 80000,
+    };
+
+    const response = await (this.client.v1beta.interactions.create as any)({
+      agent: 'antigravity-preview-09-2026',
+      input: options.prompt,
+      environment,
+      agent_config: agentConfig,
+    });
+
+    return response;
+  }
+
+  async listFiles() {
+    return await (this.client.v1beta.environments as any).files.list();
+  }
+
+  async downloadFile(path: string) {
+    return await (this.client.v1beta.environments as any).files.download({ path });
+  }
+
+  async uploadFile(path: string, content: string) {
+    return await (this.client.v1beta.environments as any).files.upload({ path, content });
+  }
+}
+
+function extractOutputText(response: any): string {
+  if (response?.outputs?.[0]?.text) {
+    return response.outputs[0].text;
+  }
+  if (response?.candidates?.[0]?.content?.parts?.[0]?.text) {
+    return response.candidates[0].content.parts[0].text;
+  }
+  if (typeof response?.text === 'string') {
+    return response.text;
+  }
+  const steps = response?.steps || [];
+  for (const step of steps) {
+    if (step.type === 'model_output' && step.content?.parts?.[0]?.text) {
+      return step.content.parts[0].text;
+    }
+  }
+  return '';
+}
