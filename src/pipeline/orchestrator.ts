@@ -7,6 +7,13 @@ import { freezeTestSet, evaluateSite } from "../pipeline/freeze-and-grade.js";
 import { runManagedPatchAgent } from "../pipeline/patch-agent.js";
 import { prepareAndPublishPreview } from "../preview/publish-preview.js";
 import { RunEventBus, RunManifest } from "./events.js";
+import {
+  computeSiteFingerprint,
+  loadCachedRun,
+  saveCachedRun,
+  hydrateRunFromCache,
+  replayCachedEvents,
+} from "./run-cache.js";
 
 export interface PipelineOptions {
   runId: string;
@@ -50,6 +57,33 @@ export async function runFullPipeline(options: PipelineOptions) {
   await updateMeta({ status: "running", runId, targetOrigin });
 
   try {
+    // Fast change-detection check: if site HTML is unchanged since last scan, replay cached audit with realistic pacing
+    const liveFingerprint = await computeSiteFingerprint(targetOrigin);
+    if (liveFingerprint) {
+      const cached = await loadCachedRun(targetOrigin, liveFingerprint);
+      if (cached) {
+        await hydrateRunFromCache(runDir, cached);
+        await replayCachedEvents(cached, bus, onEvent);
+        const finalMeta: RunManifest = await updateMeta({
+          status: "completed",
+          baselineScore: cached.baselineScore,
+          afterScore: cached.afterScore,
+          previewUrl: cached.previewUrl,
+          cached: true,
+        });
+        bus.emitEvent({
+          type: "run.completed",
+          meta: finalMeta,
+        });
+        return {
+          runId,
+          baselineScore: cached.baselineScore,
+          afterScore: cached.afterScore,
+          previewUrl: cached.previewUrl,
+        };
+      }
+    }
+
     emit("crawl", "Crawling target site...", "running");
     const siteBeforeDir = path.join(runDir, "site-before");
     await fs.mkdir(siteBeforeDir, { recursive: true });
@@ -160,6 +194,17 @@ export async function runFullPipeline(options: PipelineOptions) {
       baselineScore: baselineEval.score,
       afterScore: afterEval.score,
     });
+
+    if (liveFingerprint) {
+      await saveCachedRun({
+        runDir,
+        targetOrigin,
+        fingerprint: liveFingerprint,
+        baselineScore: baselineEval.score,
+        afterScore: afterEval.score,
+        previewUrl: publicPreviewBaseUrl,
+      }).catch(() => {});
+    }
 
     bus.emitEvent({
       type: "run.completed",
