@@ -1,7 +1,7 @@
 ---
 name: freeze-tests
 runner: interaction
-model: gemini-4-hydrogen
+model: gemini-3.5-flash-lite
 thinking_level: low
 schema: freeze-tests
 output_artifact: frozen-tests.json

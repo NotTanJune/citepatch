@@ -1,7 +1,7 @@
 ---
 name: patch-sitemap
 runner: managed-agent
-model: gemini-4-hydrogen
+model: gemini-3.5-flash-lite
 thinking_level: medium
 schema: patch-sitemap.md
 ---

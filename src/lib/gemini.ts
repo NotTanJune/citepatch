@@ -193,7 +193,7 @@ export async function runUrlContextQuery(
         tools: [{ type: 'url_context' }],
         store: false,
       }),
-    'gemini-4-hydrogen'
+    'gemini-3.5-flash-lite'
   );
 
   const outputText = extractOutputText(response);

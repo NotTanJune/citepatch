@@ -171,9 +171,9 @@ export async function evaluateSite(opts: {
   const rows: EvaluationRow[] = [];
   let correctCount = 0;
 
-  // Run with concurrency = 3
+  // Run with concurrency = 5 for faster evaluation
   const questions = opts.frozenTests.questions;
-  const concurrency = 3;
+  const concurrency = 5;
 
   for (let i = 0; i < questions.length; i += concurrency) {
     const batch = questions.slice(i, i + concurrency);

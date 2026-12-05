@@ -1,7 +1,7 @@
 ---
 name: understand
 runner: interaction
-model: gemini-4-hydrogen
+model: gemini-3.5-flash-lite
 thinking_level: low
 schema: understand
 output_artifact: understand.json

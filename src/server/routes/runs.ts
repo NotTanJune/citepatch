@@ -9,6 +9,15 @@ import { runFullPipeline } from "../../pipeline/orchestrator.js";
 export const runsRouter = new Hono();
 
 const RUNS_DIR = "runs";
+const activeEventBuses = new Map<string, RunEventBus>();
+
+function getOrCreateEventBus(runId: string): RunEventBus {
+  const existing = activeEventBuses.get(runId);
+  if (existing) return existing;
+  const bus = new RunEventBus(runId, RUNS_DIR);
+  activeEventBuses.set(runId, bus);
+  return bus;
+}
 
 if (!fs.existsSync(RUNS_DIR)) {
   fs.mkdirSync(RUNS_DIR, { recursive: true });
@@ -104,7 +113,7 @@ runsRouter.post("/", async (c) => {
 
     fs.writeFileSync(path.join(runDir, "meta.json"), JSON.stringify(manifest, null, 2), "utf8");
 
-    const eventBus = new RunEventBus(runId, RUNS_DIR);
+    const eventBus = getOrCreateEventBus(runId);
 
     eventBus.emitEvent({
       type: "stage.update",
@@ -135,6 +144,11 @@ runsRouter.post("/", async (c) => {
           error: err.message,
           stage: "pipeline",
         });
+      } finally {
+        // Keep bus briefly for late subscribers, then clean up
+        setTimeout(() => {
+          activeEventBuses.delete(runId);
+        }, 60_000).unref?.();
       }
     })();
 
@@ -185,18 +199,56 @@ runsRouter.get("/:id/events", async (c) => {
     return c.text("Run not found", 404);
   }
 
-  const eventBus = new RunEventBus(runId, RUNS_DIR);
+  const eventBus = getOrCreateEventBus(runId);
   const eventsFilePath = eventBus.getEventsFilePath();
 
   return streamSSE(c, async (stream) => {
+    // Buffer any live events that arrive while replaying events.jsonl
+    const pendingLive: string[] = [];
+    let replaying = true;
+    const seen = new Set<string>();
+    let resolveStream: (() => void) | null = null;
+
+    const writeEventLine = async (line: string, eventType?: string) => {
+      if (seen.has(line)) return;
+      seen.add(line);
+      await stream.write(`data: ${line}\n\n`);
+      if (eventType === "run.completed" || eventType === "run.error") {
+        resolveStream?.();
+        try { stream.close(); } catch {}
+      }
+    };
+
+    const onEvent = async (event: RunEvent) => {
+      const line = JSON.stringify(event);
+      if (replaying) {
+        pendingLive.push(line);
+        return;
+      }
+      try {
+        await writeEventLine(line, event.type);
+      } catch {}
+    };
+
+    eventBus.on("event", onEvent);
+
     if (fs.existsSync(eventsFilePath)) {
       try {
         const lines = fs.readFileSync(eventsFilePath, "utf8").split("\n");
         for (const line of lines) {
           if (line.trim()) {
+            seen.add(line);
             await stream.write(`data: ${line}\n\n`);
           }
         }
+      } catch {}
+    }
+
+    replaying = false;
+    for (const line of pendingLive) {
+      try {
+        const parsed = JSON.parse(line);
+        await writeEventLine(line, parsed.type);
       } catch {}
     }
 
@@ -212,19 +264,9 @@ runsRouter.get("/:id/events", async (c) => {
     }
 
     if (isFinished) {
+      eventBus.off("event", onEvent);
       return;
     }
-
-    const onEvent = async (event: RunEvent) => {
-      try {
-        await stream.write(`data: ${JSON.stringify(event)}\n\n`);
-        if (event.type === "run.completed" || event.type === "run.error") {
-          try { stream.close(); } catch {}
-        }
-      } catch {}
-    };
-
-    eventBus.on("event", onEvent);
 
     const heartbeatInterval = setInterval(async () => {
       try {
@@ -235,26 +277,29 @@ runsRouter.get("/:id/events", async (c) => {
     }, 15000);
 
     await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearInterval(checkInterval);
+        clearInterval(heartbeatInterval);
+        eventBus.off("event", onEvent);
+        resolve();
+      };
+      resolveStream = done;
+
       const checkInterval = setInterval(() => {
         if (fs.existsSync(metaPath)) {
           try {
             const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-            if (meta.status === "completed" || meta.status === "error") {
-              clearInterval(checkInterval);
-              clearInterval(heartbeatInterval);
-              eventBus.off("event", onEvent);
-              resolve();
+            if (meta.status === "completed" || meta.status === "error" || meta.status === "failed") {
+              done();
             }
           } catch {}
         }
       }, 1000);
 
-      stream.onAbort(() => {
-        clearInterval(checkInterval);
-        clearInterval(heartbeatInterval);
-        eventBus.off("event", onEvent);
-        resolve();
-      });
+      stream.onAbort(done);
     });
   });
 });
