@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="960" height="460" style="background:#ffffff;font-family:'Segoe Print','Comic Sans MS','Chalkboard SE',cursive,sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1 L 9 5 L 1 9 z" fill="#181d24"/>
+    </marker>
+    <pattern id="hatch-blue" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#c7ddff" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatch-red" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#fbd5ce" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatch-amber" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#fde68a" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatch-brown" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#ead5c3" stroke-width="2"/>
+    </pattern>
+    <pattern id="hatch-green" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#bcebd0" stroke-width="2"/>
+    </pattern>
+  </defs>
+
+  <text x="40" y="42" font-size="22" font-weight="700" fill="#181d24">JustBuildLah: 9-Step AI-Visibility Pipeline (Excalidraw)</text>
+  <text x="40" y="64" font-size="13" fill="#4a5568">All stages persist artifacts to /runs/&lt;id&gt;/ and stream live events over SSE</text>
+
+  <!-- Row 1: Stages 1 -> 4 -->
+  <rect x="40" y="90" width="175" height="90" rx="10" fill="url(#hatch-blue)" stroke="#005ec4" stroke-width="2.5"/>
+  <text x="55" y="116" font-size="15" font-weight="700" fill="#181d24">1. Crawl</text>
+  <text x="55" y="138" font-size="13" fill="#2a313c">&lt;= 20 pages</text>
+  <text x="55" y="158" font-size="12" fill="#4a5568">site-before/ + crawl.json</text>
+
+  <path d="M 218 135 L 246 135" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <rect x="252" y="90" width="180" height="90" rx="10" fill="url(#hatch-blue)" stroke="#005ec4" stroke-width="2.5"/>
+  <text x="267" y="116" font-size="15" font-weight="700" fill="#181d24">2. Understand</text>
+  <text x="267" y="138" font-size="13" fill="#2a313c">understand.md</text>
+  <text x="267" y="158" font-size="12" fill="#4a5568">Product summary + gaps</text>
+
+  <path d="M 435 135 L 463 135" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <rect x="469" y="90" width="200" height="90" rx="10" fill="url(#hatch-red)" stroke="#d42e12" stroke-width="2.5"/>
+  <text x="484" y="116" font-size="15" font-weight="700" fill="#181d24">3. Scoreboard (SSE)</text>
+  <text x="484" y="138" font-size="13" fill="#2a313c">20 buyer queries</text>
+  <text x="484" y="158" font-size="12" fill="#4a5568">Who Gemini recommends</text>
+
+  <path d="M 672 135 L 700 135" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <rect x="706" y="90" width="214" height="90" rx="10" fill="url(#hatch-amber)" stroke="#fa9e0d" stroke-width="2.5"/>
+  <text x="721" y="116" font-size="15" font-weight="700" fill="#181d24">4. Freeze 10 Tests</text>
+  <text x="721" y="138" font-size="13" fill="#2a313c">SHA-256 locked</text>
+  <text x="721" y="158" font-size="12" fill="#4a5568">Sealed BEFORE patching</text>
+
+  <!-- Down arrow from 4 -> 5 -->
+  <path d="M 813 183 L 813 224" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- Row 2: Stages 8 <- 7 <- 6 <- 5 -->
+  <rect x="706" y="232" width="214" height="90" rx="10" fill="url(#hatch-red)" stroke="#d42e12" stroke-width="2.5"/>
+  <text x="721" y="258" font-size="15" font-weight="700" fill="#181d24">5. Baseline (Side A)</text>
+  <text x="721" y="280" font-size="13" fill="#2a313c">url_context on live site</text>
+  <text x="721" y="300" font-size="12" fill="#4a5568">grade.md -> e.g. 2/10</text>
+
+  <path d="M 703 277 L 675 277" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <rect x="469" y="232" width="200" height="90" rx="10" fill="url(#hatch-brown)" stroke="#9d5b25" stroke-width="2.5"/>
+  <text x="484" y="258" font-size="15" font-weight="700" fill="#181d24">6. Patch (4 Playbooks)</text>
+  <text x="484" y="280" font-size="13" fill="#2a313c">Pages, JSON-LD, llms.txt</text>
+  <text x="484" y="300" font-size="12" fill="#b42318">Answer key stripped!</text>
+
+  <path d="M 466 277 L 438 277" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <rect x="252" y="232" width="180" height="90" rx="10" fill="url(#hatch-blue)" stroke="#005ec4" stroke-width="2.5"/>
+  <text x="267" y="258" font-size="15" font-weight="700" fill="#181d24">7. Preview URL</text>
+  <text x="267" y="280" font-size="13" fill="#2a313c">/preview/&lt;runId&gt;/</text>
+  <text x="267" y="300" font-size="12" fill="#4a5568">Cloud Run / GCS HTTPS</text>
+
+  <path d="M 249 277 L 221 277" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <rect x="40" y="232" width="175" height="90" rx="10" fill="url(#hatch-green)" stroke="#009645" stroke-width="2.5"/>
+  <text x="55" y="258" font-size="15" font-weight="700" fill="#181d24">8. After (Side B)</text>
+  <text x="55" y="280" font-size="13" fill="#2a313c">url_context on preview</text>
+  <text x="55" y="300" font-size="12" fill="#006830">Identical grade -> 9/10</text>
+
+  <!-- Down arrow from 8 -> 9 -->
+  <path d="M 127 325 L 127 358" stroke="#181d24" stroke-width="2.2" marker-end="url(#arrow)"/>
+
+  <!-- Row 3: Stage 9 -->
+  <rect x="40" y="366" width="880" height="64" rx="10" fill="url(#hatch-green)" stroke="#009645" stroke-width="2.5"/>
+  <text x="62" y="394" font-size="15" font-weight="700" fill="#181d24">9. Human Approve &amp; Export</text>
+  <text x="62" y="416" font-size="13" fill="#2a313c">Inspect unified git diff + live preview -> Download .diff / .zip (Zero auto-publishing)</text>
+</svg>

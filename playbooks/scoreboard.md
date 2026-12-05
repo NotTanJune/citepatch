@@ -1,8 +1,8 @@
 ---
 name: scoreboard
 runner: interaction
-model: gemini-4-hydrogen
-thinking_level: low
+model: gemini-3.5-flash-lite
+thinking_level: minimal
 tools: []
 ---
 

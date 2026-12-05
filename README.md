@@ -4,6 +4,12 @@ Paste a URL. An open-source Gemini 4 agent shows who Gemini recommends instead o
 
 ## Architecture
 
+![JustBuildLah 9-Step Pipeline (Excalidraw)](docs/architecture.svg)
+
+> Editable source: [docs/architecture.excalidraw](docs/architecture.excalidraw) (open in [excalidraw.com](https://excalidraw.com) to inspect or modify).
+
+There are **9 pipeline steps** (8 execution stages plus human approval/export), persisted step-by-step under `runs/<id>/`:
+
 - **`playbooks/`**: 9 Markdown instruction files with YAML frontmatter (`understand.md`, `buyer-questions.md`, `scoreboard.md`, `freeze-tests.md`, `grade.md`, `patch-pages.md`, `patch-schema.md`, `patch-llms-txt.md`, `patch-sitemap.md`). Add a new `.md` file to extend the agent without modifying orchestration code.
 - **`src/crawler/` & `src/runner/`**: Polite 20-page BFS site crawler (`site-before/` mirror) and generic Markdown playbook runner (`@google/genai` `>= 3.2.0` Interactions API + `antigravity-preview-09-2026` Managed Agent support).
 - **`src/pipeline/`**: Concurrent SSE scoreboard, SHA-256 locked 10-question test freezer, symmetric `<= 20`-URL `url_context` evaluator (Baseline vs. After), and non-circular patch orchestrator (`expectedAnswer` stripped before patching).
