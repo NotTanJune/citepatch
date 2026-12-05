@@ -11,7 +11,7 @@ interface ProofAndDiffPaneProps {
 }
 
 const segmentBtn = (active: boolean) =>
-  `min-h-10 sm:min-h-0 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+  `max-sm:min-h-11 pointer-coarse:min-h-11 px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
     active ? 'bg-white text-[#181D24] shadow-xs' : 'text-[#4A5568] hover:text-[#181D24]'
   }`;
 
@@ -27,7 +27,7 @@ function diffLineClass(line: string): string {
 const DiffBlock: React.FC<{ diff: string }> = ({ diff }) => (
   <div className="bg-[#1E232B] rounded border border-[#2A313C] overflow-x-auto">
     <pre className="text-[11px] leading-relaxed py-2 min-w-max">
-      {diff.split('\n').map((line, i) => (
+      {diff.trimEnd().split('\n').map((line, i) => (
         <span key={i} className={`block px-3 whitespace-pre ${diffLineClass(line)}`}>
           {line || ' '}
         </span>
@@ -101,11 +101,13 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
           <span className="text-xs font-semibold text-[#4A5568] whitespace-nowrap">Side A vs Side B</span>
         </div>
         <div className="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-1 bg-[#E2E8F0] p-1 rounded-lg">
-          <button type="button" aria-pressed={activeTab === 'proof'} onClick={() => setActiveTab('proof')} className={segmentBtn(activeTab === 'proof')}>
-            Before / After Proof
+          <button type="button" aria-pressed={activeTab === 'proof'} aria-label="Before / After Proof" onClick={() => setActiveTab('proof')} className={segmentBtn(activeTab === 'proof')}>
+            <span className="sm:hidden">Proof</span>
+            <span className="hidden sm:inline">Before / After Proof</span>
           </button>
-          <button type="button" aria-pressed={activeTab === 'diff'} onClick={() => setActiveTab('diff')} className={segmentBtn(activeTab === 'diff')}>
-            Git Diff & Preview
+          <button type="button" aria-pressed={activeTab === 'diff'} aria-label="Git Diff & Preview" onClick={() => setActiveTab('diff')} className={segmentBtn(activeTab === 'diff')}>
+            <span className="sm:hidden">Diff & Preview</span>
+            <span className="hidden sm:inline">Git Diff & Preview</span>
           </button>
         </div>
       </div>
@@ -142,7 +144,7 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
                         onClick={() => setExpandedTest(isExpanded ? null : idx)}
                         aria-expanded={isExpanded}
                         aria-controls={panelId}
-                        className="w-full text-left px-4 py-2.5 flex items-start sm:items-center gap-2.5 cursor-pointer text-xs hover:bg-[#F7F8FA] transition-colors"
+                        className="w-full text-left px-4 py-2.5 pointer-coarse:min-h-11 flex items-start sm:items-center gap-2.5 cursor-pointer text-xs hover:bg-[#F7F8FA] transition-colors"
                       >
                         {!graded ? (
                           <Lock className="w-4 h-4 text-[#C87C06] shrink-0 mt-0.5 sm:mt-0" aria-label="Locked, not graded yet" />
@@ -202,7 +204,7 @@ export const ProofAndDiffPane: React.FC<ProofAndDiffPaneProps> = ({
           </div>
 
           {viewMode === 'raw' || !runId ? (
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[#181D24] text-zinc-100 font-mono-chivo text-xs min-h-[320px]">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 bg-[#181D24] text-zinc-100 font-mono-chivo text-xs min-h-[200px] sm:min-h-[320px]">
               {patchFiles.length === 0 ? (
                 <div className="text-zinc-400 text-center py-12">
                   No patch files generated yet for this run.

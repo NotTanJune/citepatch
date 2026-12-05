@@ -69,7 +69,7 @@ export const ScoreboardPane: React.FC<ScoreboardPaneProps> = ({
                     onClick={() => setExpandedIndex(isExpanded ? null : idx)}
                     aria-expanded={isExpanded}
                     aria-controls={panelId}
-                    className="w-full text-left px-4 py-3 flex items-start sm:items-center gap-2.5 cursor-pointer hover:bg-[#F7F8FA] transition-colors"
+                    className="w-full text-left px-4 py-3 pointer-coarse:min-h-11 flex items-start sm:items-center gap-2.5 cursor-pointer hover:bg-[#F7F8FA] transition-colors"
                   >
                     {row.matched ? (
                       <CheckCircle2 className="w-4 h-4 text-[#009645] shrink-0 mt-0.5 sm:mt-0" aria-label="Cited" />

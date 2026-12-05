@@ -13,7 +13,7 @@ interface LtaHeaderProps {
 }
 
 const secondaryAction =
-  'inline-flex items-center justify-center gap-1.5 min-h-11 lg:min-h-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border';
+  'inline-flex items-center justify-center gap-1.5 min-w-11 max-sm:min-h-11 pointer-coarse:min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors border';
 
 export const LtaHeader: React.FC<LtaHeaderProps> = ({
   url,
@@ -67,7 +67,7 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
         <div className="order-1 flex items-center gap-3 min-w-0 flex-1 lg:flex-none">
           <div className="flex items-center gap-2">
             <CapPill line="DT" code="JB1" label="SG" />
-            <h1 className="font-bold tracking-tight text-lg font-mono-chivo text-white">
+            <h1 className="font-bold tracking-tight text-base min-[360px]:text-lg font-mono-chivo text-white whitespace-nowrap">
               JustBuild<span className="text-[#009645]">Lah</span>
             </h1>
           </div>
@@ -100,13 +100,13 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
             value={url}
             onChange={(e) => onUrlChange(e.target.value)}
             placeholder="Paste a product URL"
-            className="min-w-0 flex-1 bg-[#1E232B] border border-[#334155] rounded-lg px-3 min-h-11 lg:min-h-0 py-1.5 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-[#005EC4] focus:ring-1 focus:ring-[#005EC4]"
+            className="min-w-0 flex-1 bg-[#1E232B] border border-[#334155] rounded-lg px-3 max-sm:min-h-11 pointer-coarse:min-h-11 py-1.5 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-[#005EC4] focus:ring-1 focus:ring-[#005EC4]"
           />
           <button
             type="submit"
             disabled={!canStart}
             data-action="primary-cta"
-            className="bg-[#009645] hover:bg-[#007A38] disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 min-h-11 lg:min-h-0 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            className="bg-[#009645] hover:bg-[#007A38] disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 max-sm:min-h-11 pointer-coarse:min-h-11 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
           >
             <Play className="w-4 h-4 fill-current" aria-hidden />
             <span>{isRunning ? 'Running' : 'Operate'}</span>
@@ -114,12 +114,13 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
         </form>
 
         {/* Key toggle */}
-        <div className="order-2 lg:order-3 flex items-center">
+        <div className="order-2 lg:order-3 flex items-center shrink-0">
           <button
             type="button"
             onClick={() => setShowKeyBar(!showKeyBar)}
             aria-expanded={showKeyBar}
             aria-controls="byo-key-bar"
+            aria-label={apiKey ? 'Gemini API key set' : 'BYO Gemini API key'}
             className={`${secondaryAction} ${
               apiKey
                 ? 'bg-emerald-950/50 border-emerald-600 text-emerald-300'
@@ -127,13 +128,13 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
             }`}
           >
             <Key className="w-4 h-4" aria-hidden />
-            <span>{apiKey ? 'Key set' : 'BYO key'}</span>
+            <span className="max-[359px]:sr-only">{apiKey ? 'Key set' : 'BYO key'}</span>
           </button>
         </div>
 
         {/* Run actions */}
         {runId && (
-          <div className="order-4 w-full grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2 lg:w-auto">
+          <div className="order-4 w-full grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-end gap-2 lg:w-auto lg:ml-auto">
             <button
               type="button"
               onClick={handleSchedule}
@@ -199,7 +200,7 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
             value={apiKey}
             onChange={(e) => onApiKeyChange(e.target.value)}
             placeholder="AIzaSy..."
-            className="bg-[#1E232B] border border-[#334155] rounded-lg px-2.5 min-h-11 sm:min-h-0 py-1 text-white w-full sm:flex-1 sm:max-w-sm placeholder-zinc-500 focus:outline-none focus:border-[#005EC4]"
+            className="bg-[#1E232B] border border-[#334155] rounded-lg px-2.5 max-sm:min-h-11 pointer-coarse:min-h-11 py-1 text-white w-full sm:flex-1 sm:max-w-sm placeholder-zinc-500 focus:outline-none focus:border-[#005EC4]"
           />
           <span className="text-zinc-400 text-[11px]">Stored in this tab's sessionStorage only</span>
         </div>
