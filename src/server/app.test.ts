@@ -57,7 +57,19 @@ describe("Hono API App", () => {
     fs.rmSync(runDir, { recursive: true, force: true });
   });
 
-  it("GET /api/runs returns list of runs", async () => {
+  it("POST /api/runs rejects localhost and private IP URLs with 400", async () => {
+    const res = await app.request("/api/runs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "http://localhost:8080" }),
+    });
+    expect(res.status).toBe(400);
+    const data = await res.json();
+    expect(data.error).toBeDefined();
+    expect(data.error).toContain("SSRF blocked");
+  });
+
+  it("POST /api/runs returns list of runs", async () => {
     const res = await app.request("/api/runs");
     expect(res.status).toBe(200);
     const data = await res.json();

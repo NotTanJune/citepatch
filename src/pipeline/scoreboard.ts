@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { runPlaybook } from "../runner/playbook-runner.js";
+import { runPlaybook, loadPlaybook, interpolatePlaybook } from "../runner/playbook-runner.js";
 import { createGeminiClient, runSearchGroundedQuery } from "../lib/gemini.js";
 import { RunEventBus, ScoreboardRow, RunEvent } from "./events.js";
 
@@ -101,6 +101,7 @@ export async function runScoreboardPipeline(options: ScoreboardOptions, eventBus
 
   let currentIndex = 0;
   const client = createGeminiClient({ apiKey });
+  const scoreboardPlaybook = loadPlaybook("playbooks/scoreboard.md");
 
   async function worker() {
     while (true) {
@@ -109,10 +110,9 @@ export async function runScoreboardPipeline(options: ScoreboardOptions, eventBus
       const question = questions[idx];
 
       try {
-        const promptRes = await runPlaybook<any>("playbooks/scoreboard.md", { question }, { runDir, apiKey });
-        const promptText = typeof promptRes === "string" ? promptRes : (promptRes.outputText || question);
-
-        const searchResult = await runSearchGroundedQuery(client, promptText);
+        const interpolatedPrompt = interpolatePlaybook(scoreboardPlaybook.instructions, { question });
+        const searchResult = await runSearchGroundedQuery(client, interpolatedPrompt, { model: scoreboardPlaybook.frontmatter.model });
+        
         const citations = (searchResult.citations || []).map((c: any) => ({
           title: c.title,
           url: c.url,

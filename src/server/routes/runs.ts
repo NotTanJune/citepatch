@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import fs from "node:fs";
 import path from "node:path";
+import { normalizeAndValidateUrl } from "../../crawler/crawl.js";
 import { RunEventBus, RunManifest, RunEvent } from "../../pipeline/events.js";
 import { runScoreboardPipeline, normalizeDomain } from "../../pipeline/scoreboard.js";
 
@@ -79,21 +80,15 @@ runsRouter.post("/", async (c) => {
       return c.json({ error: "Missing or invalid 'url' parameter" }, 400);
     }
 
-    let parsedUrl: URL;
+    let validated: { url: string; origin: string; domain: string };
     try {
-      let cleanUrl = url.trim();
-      if (!cleanUrl.includes("://")) cleanUrl = "https://" + cleanUrl;
-      parsedUrl = new URL(cleanUrl);
-    } catch {
-      return c.json({ error: "Invalid URL format" }, 400);
+      validated = normalizeAndValidateUrl(url);
+    } catch (err: any) {
+      return c.json({ error: err.message }, 400);
     }
 
-    // SSRF / local check warning if needed, but allow valid http/https
-    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
-      return c.json({ error: "Only http and https protocols are supported" }, 400);
-    }
-
-    const domainSlug = parsedUrl.hostname.replace(/[^a-zA-Z0-9.-]/g, "-");
+    const parsedUrl = new URL(validated.url);
+    const domainSlug = validated.domain.replace(/[^a-zA-Z0-9.-]/g, "-");
     const now = new Date();
     const timestamp = now.toISOString().replace(/[-:T]/g, "").slice(0, 14); // YYYYMMDD-HHmmss format approx or custom
     const dateStr = now.toISOString().slice(0, 10).replace(/-/g, "");
