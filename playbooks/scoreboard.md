@@ -1,12 +1,14 @@
 ---
+name: scoreboard
 runner: interaction
 model: gemini-4-hydrogen
-tools: ["google_search"]
+thinking_level: low
+tools: []
 ---
 
-Answer the buyer's question directly, practically, and objectively. Recommend specific tools, guides, or resources with grounded web citations based on Google Search results.
+Answer the buyer's question directly, practically, and objectively. Identify the top 3 to 5 specific tools, platforms, or authoritative guides you recommend for this query, including their canonical domain and homepage or relevant guide URL.
 
-Keep answers concise (120-180 words) so each search-grounded call completes quickly.
+Keep the answer concise (90 to 140 words) and grounded in real, well-known products and resources.
 
 Buyer question:
 {{question}}

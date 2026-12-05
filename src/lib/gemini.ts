@@ -127,14 +127,17 @@ export async function runSearchGroundedQuery(
       raw: response,
     };
   } catch (err: any) {
-    const isForbidden =
+    const isQuotaOrForbidden =
       err?.status === 403 ||
       err?.statusCode === 403 ||
+      err?.status === 429 ||
+      err?.statusCode === 429 ||
       err?.message?.includes('403') ||
+      err?.message?.includes('429') ||
       err?.message?.includes('PERMISSION_DENIED') ||
       err?.message?.includes('Google Search');
 
-    if (model === 'gemini-4-hydrogen' && isForbidden) {
+    if (model === 'gemini-4-hydrogen' && isQuotaOrForbidden) {
       const fallbackModel = 'gemini-3.5-flash-lite';
       const response = await client.v1.interactions.create({
         model: fallbackModel,
@@ -198,6 +201,39 @@ export async function runUrlContextQuery(
     urlRetrievals,
     raw: response,
   };
+}
+
+export async function runStructuredQuery<T = unknown>(
+  client: ReturnType<typeof createGeminiClient>,
+  opts: {
+    input: string;
+    schema: Record<string, unknown>;
+    model?: string;
+    thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high';
+  }
+): Promise<{ data: T; rawText: string; raw: unknown }> {
+  const model = opts.model ?? 'gemini-4-hydrogen';
+  const createParams: Record<string, unknown> = {
+    model,
+    input: opts.input,
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: opts.schema,
+    },
+    store: false,
+  };
+
+  if (opts.thinkingLevel) {
+    createParams.generation_config = {
+      thinking_config: { thinking_level: opts.thinkingLevel },
+    };
+  }
+
+  const response = await (client.v1.interactions.create as any)(createParams);
+  const rawText = extractOutputText(response);
+  const data = JSON.parse(rawText) as T;
+  return { data, rawText, raw: response };
 }
 
 export class ManagedAgentSession {

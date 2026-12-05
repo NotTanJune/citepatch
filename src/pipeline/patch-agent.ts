@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ManagedAgentSession, createGeminiClient } from '../lib/gemini.js';
+import { execFileSync } from 'node:child_process';
+import { ManagedAgentSession, createGeminiClient, runStructuredQuery } from '../lib/gemini.js';
 import { FrozenTestSet } from './freeze-and-grade.js';
 
 export function safeExtractPath(baseDir: string, entryPath: string): string {
@@ -113,19 +114,45 @@ Your task is to execute the patch playbooks located in .agents/skills/patch-*/SK
 
 Initialize git inside /workspace/site, commit baseline, apply patches, validate everything, and write the diff to /workspace/patch.diff and summary to /workspace/patch-summary.json.`;
 
-  let response: any = await session.runInteraction({
-    prompt,
-    sources,
-    maxTotalTokens: 350000,
-  });
+  let response: any = null;
+  const useManagedAgent = process.env.ENABLE_MANAGED_AGENT === 'true';
 
-  // Handle continuation if incomplete
-  if (response?.status === 'incomplete' || response?.status === 'INCOMPLETE') {
-    response = await session.runInteraction({
-      prompt: 'Finish validation and write /workspace/patch.diff and /workspace/patch-summary.json',
-      maxTotalTokens: 150000,
-      previousInteractionId: response.id || response.interaction_id,
-      environmentId: response.environment_id || response.environmentId,
+  if (useManagedAgent) {
+    try {
+      response = await session.runInteraction({
+        prompt,
+        sources,
+        maxTotalTokens: 350000,
+      });
+
+      // Handle continuation if incomplete
+      if (response?.status === 'incomplete' || response?.status === 'INCOMPLETE') {
+        response = await session.runInteraction({
+          prompt: 'Finish validation and write /workspace/patch.diff and /workspace/patch-summary.json',
+          maxTotalTokens: 150000,
+          previousInteractionId: response.id || response.interaction_id,
+          environmentId: response.environment_id || response.environmentId,
+        });
+      }
+    } catch (agentErr: any) {
+      const status = agentErr?.status || agentErr?.statusCode;
+      if (status !== 402 && status !== 403 && status !== 429) {
+        throw agentErr;
+      }
+      response = null;
+    }
+  }
+
+  if (!response) {
+    return await runLocalPlaybookPatch({
+      runDir: opts.runDir,
+      siteBeforeDir,
+      sanitizedGaps,
+      playbookContents: playbookFiles.map((pf) => ({
+        name: pf,
+        content: fs.readFileSync(path.join(playbooksDir, pf), 'utf-8'),
+      })),
+      client,
     });
   }
 
@@ -179,6 +206,126 @@ Initialize git inside /workspace/site, commit baseline, apply patches, validate 
 
   return {
     response,
+    patchDiff,
+    patchSummary,
+  };
+}
+
+async function runLocalPlaybookPatch(opts: {
+  runDir: string;
+  siteBeforeDir: string;
+  sanitizedGaps: any;
+  playbookContents: Array<{ name: string; content: string }>;
+  client: ReturnType<typeof createGeminiClient>;
+}) {
+  const siteAfterDir = path.join(opts.runDir, 'site-after');
+  if (fs.existsSync(opts.siteBeforeDir)) {
+    fs.cpSync(opts.siteBeforeDir, siteAfterDir, { recursive: true });
+  } else {
+    fs.mkdirSync(siteAfterDir, { recursive: true });
+  }
+
+  const indexPath = path.join(siteAfterDir, 'index.html');
+  const existingIndex = fs.existsSync(indexPath)
+    ? fs.readFileSync(indexPath, 'utf-8').slice(0, 12000)
+    : '<html><head><title>Product</title></head><body><main></main></body></html>';
+
+  const existingFiles = recursiveReadDir(siteAfterDir).map((f) => f.relativePath);
+  const playbookText = opts.playbookContents
+    .map((p) => `### ${p.name}\n${p.content}`)
+    .join('\n\n');
+
+  const prompt = `Execute these markdown playbooks locally against the crawled website.
+${playbookText}
+
+Existing files in site: ${JSON.stringify(existingFiles)}
+Product Understanding & Visibility Gaps (expectedAnswer stripped):
+${JSON.stringify(opts.sanitizedGaps, null, 2)}
+
+Existing index.html (excerpt):
+${existingIndex}
+
+Return a clean JSON patch bundle containing:
+1. 2 to 4 high-quality, human-readable HTML pages targeting the uncovered buyer question topics (never exceed 4 pages; inherit site styling and factual truth only).
+2. Updated index.html adding navigation links to the new pages AND valid FAQPage + SoftwareApplication/Organization JSON-LD.
+3. Full llms.txt content.
+4. Full valid sitemap.xml content listing all existing and new pages.`;
+
+  const structured = await runStructuredQuery<{
+    pages: Array<{ path: string; html: string; summary: string }>;
+    indexHtml: string;
+    llmsTxt: string;
+    sitemapXml: string;
+  }>(opts.client, {
+    input: prompt,
+    model: 'gemini-4-hydrogen',
+    thinkingLevel: 'low',
+    schema: {
+      type: 'object',
+      properties: {
+        pages: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              path: { type: 'string' },
+              html: { type: 'string' },
+              summary: { type: 'string' },
+            },
+            required: ['path', 'html', 'summary'],
+          },
+        },
+        indexHtml: { type: 'string' },
+        llmsTxt: { type: 'string' },
+        sitemapXml: { type: 'string' },
+      },
+      required: ['pages', 'indexHtml', 'llmsTxt', 'sitemapXml'],
+    },
+  });
+
+  const filesChanged: Array<{ path: string; action: 'added' | 'modified'; summary: string; playbook: string }> = [];
+
+  for (const page of (structured.data.pages || []).slice(0, 4)) {
+    const cleanRel = page.path.replace(/^\/+/, '');
+    const dest = safeExtractPath(siteAfterDir, cleanRel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, page.html, 'utf-8');
+    filesChanged.push({ path: cleanRel, action: 'added', summary: page.summary, playbook: 'patch-pages.md' });
+  }
+
+  if (structured.data.indexHtml) {
+    fs.writeFileSync(safeExtractPath(siteAfterDir, 'index.html'), structured.data.indexHtml, 'utf-8');
+    filesChanged.push({ path: 'index.html', action: 'modified', summary: 'Added JSON-LD structured data and guide links', playbook: 'patch-schema.md' });
+  }
+  if (structured.data.llmsTxt) {
+    fs.writeFileSync(safeExtractPath(siteAfterDir, 'llms.txt'), structured.data.llmsTxt, 'utf-8');
+    filesChanged.push({ path: 'llms.txt', action: 'added', summary: 'Created llms.txt capability & resource index', playbook: 'patch-llms-txt.md' });
+  }
+  if (structured.data.sitemapXml) {
+    fs.writeFileSync(safeExtractPath(siteAfterDir, 'sitemap.xml'), structured.data.sitemapXml, 'utf-8');
+    filesChanged.push({ path: 'sitemap.xml', action: 'modified', summary: 'Updated sitemap.xml with new pages', playbook: 'patch-sitemap.md' });
+  }
+
+  let patchDiff = '';
+  try {
+    execFileSync('git', ['diff', '--no-index', '--', opts.siteBeforeDir, siteAfterDir], { encoding: 'utf-8' });
+  } catch (diffErr: any) {
+    // git diff --no-index exits 1 when differences exist, with the diff in stdout
+    patchDiff = (diffErr?.stdout || '').toString().replaceAll(opts.siteBeforeDir, 'a').replaceAll(siteAfterDir, 'b');
+  }
+
+  const patchSummary = {
+    mode: 'free-tier-playbook-runner',
+    filesChanged,
+    diffPath: 'patch.diff',
+  };
+
+  fs.mkdirSync(opts.runDir, { recursive: true });
+  fs.writeFileSync(path.join(opts.runDir, 'patch.diff'), patchDiff, 'utf-8');
+  fs.writeFileSync(path.join(opts.runDir, 'patch-summary.json'), JSON.stringify(patchSummary, null, 2), 'utf-8');
+
+  return {
+    response: { mode: 'free-tier-playbook-runner' },
     patchDiff,
     patchSummary,
   };

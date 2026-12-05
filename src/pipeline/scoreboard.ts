@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runPlaybook, loadPlaybook, interpolatePlaybook } from "../runner/playbook-runner.js";
-import { createGeminiClient, runSearchGroundedQuery } from "../lib/gemini.js";
+import { createGeminiClient, runSearchGroundedQuery, runStructuredQuery } from "../lib/gemini.js";
 import { RunEventBus, ScoreboardRow, RunEvent } from "./events.js";
 
 export interface ScoreboardOptions {
@@ -111,13 +111,66 @@ export async function runScoreboardPipeline(options: ScoreboardOptions, eventBus
 
       try {
         const interpolatedPrompt = interpolatePlaybook(scoreboardPlaybook.instructions, { question });
-        const searchResult = await runSearchGroundedQuery(client, interpolatedPrompt, { model: scoreboardPlaybook.frontmatter.model });
-        
-        const citations = (searchResult.citations || []).map((c: any) => ({
-          title: c.title,
-          url: c.url,
-          domain: normalizeDomain(c.url),
-        }));
+        const useGrounding = process.env.ENABLE_SEARCH_GROUNDING === "true";
+
+        let answerText = "";
+        let citations: Array<{ title: string; url: string; domain: string }> = [];
+
+        if (useGrounding) {
+          try {
+            const searchResult = await runSearchGroundedQuery(client, interpolatedPrompt, {
+              model: scoreboardPlaybook.frontmatter.model,
+            });
+            answerText = searchResult.outputText;
+            citations = (searchResult.citations || []).map((c: any) => ({
+              title: c.title,
+              url: c.url,
+              domain: normalizeDomain(c.url),
+            }));
+          } catch (searchErr: any) {
+            const status = searchErr?.status || searchErr?.statusCode;
+            if (status !== 403 && status !== 429) {
+              throw searchErr;
+            }
+          }
+        }
+
+        if (!answerText) {
+          const structured = await runStructuredQuery<{
+            answer: string;
+            recommendations: Array<{ title: string; domain: string; url: string }>;
+          }>(client, {
+            input: interpolatedPrompt,
+            model: scoreboardPlaybook.frontmatter.model,
+            thinkingLevel: scoreboardPlaybook.frontmatter.thinking_level ?? "low",
+            schema: {
+              type: "object",
+              properties: {
+                answer: { type: "string", description: "Concise 90-140 word buyer recommendation answer" },
+                recommendations: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      title: { type: "string" },
+                      domain: { type: "string" },
+                      url: { type: "string" },
+                    },
+                    required: ["title", "domain", "url"],
+                  },
+                },
+              },
+              required: ["answer", "recommendations"],
+            },
+          });
+
+          answerText = structured.data.answer || "";
+          citations = (structured.data.recommendations || []).map((r) => ({
+            title: r.title || normalizeDomain(r.domain || r.url),
+            url: r.url?.startsWith("http") ? r.url : `https://${normalizeDomain(r.domain || r.url)}`,
+            domain: normalizeDomain(r.domain || r.url),
+          }));
+        }
 
         let targetCited = false;
         const uniqueDomains: string[] = [];
@@ -138,13 +191,13 @@ export async function runScoreboardPipeline(options: ScoreboardOptions, eventBus
           }
         }
 
-        const lowerAnswer = searchResult.outputText.toLowerCase();
+        const lowerAnswer = answerText.toLowerCase();
         const normTarget = normalizeDomain(targetDomain);
         const mentionedWithoutLink = !targetCited && (lowerAnswer.includes(normTarget) || lowerAnswer.includes(understandJson.productName?.toLowerCase() || ""));
 
         const row: ScoreboardRow = {
           question,
-          answer: searchResult.outputText,
+          answer: answerText,
           citations,
           targetCited,
           targetRank,
