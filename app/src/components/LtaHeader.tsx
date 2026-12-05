@@ -105,7 +105,7 @@ export const LtaHeader: React.FC<LtaHeaderProps> = ({
             enterKeyHint="go"
             value={url}
             onChange={(e) => onUrlChange(e.target.value)}
-            placeholder="Paste a website URL (e.g. https://everyround.live)"
+            placeholder="Paste a website URL"
             className="min-w-0 flex-1 bg-[#1E232B] border border-[#334155] rounded-lg px-3 py-1.5 max-sm:min-h-11 text-sm text-white placeholder-zinc-400 focus:outline-none focus:border-[#005EC4] focus:ring-1 focus:ring-[#005EC4]"
           />
           <button
