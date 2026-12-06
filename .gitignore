@@ -22,5 +22,11 @@ runs/*
 # OS
 .DS_Store
 
-# Local presenter notes
+# Local presenter notes & internal planning/agent artifacts
 DEMO_SCRIPT.md
+AGENTS.md
+DESIGN.md
+PRODUCT.md
+.impeccable/
+plans/
+video/
