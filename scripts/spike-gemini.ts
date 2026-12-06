@@ -11,8 +11,8 @@ import { Storage } from '@google-cloud/storage';
 
 async function main() {
   const apiKey = process.env.GEMINI_API_KEY;
-  const projectId = process.env.GCP_PROJECT_ID || 'gdp-event-7cxj4p';
-  const bucketName = process.env.PREVIEW_GCS_BUCKET || 'jbl-preview-gdp-event-7cxj4p';
+  const projectId = process.env.GCP_PROJECT_ID || 'your-gcp-project-id';
+  const bucketName = process.env.PREVIEW_GCS_BUCKET || 'your-preview-gcs-bucket';
 
   console.log('=== Gemini 4 & Runtime Spike ===');
   if (!apiKey) {
